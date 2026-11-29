@@ -34,6 +34,7 @@ import { useCommentActions } from './hooks/useCommentActions';
 import { usePost } from './hooks/usePost';
 import { findCommentAuthorId } from './utils/comment';
 import { isEditOption, type OptionItemId } from './utils/option';
+import { PostAuthorSchoolInfo } from './components/PostAuthorSchoolInfo';
 import { PostMetadata } from './components/PostMetadata';
 import defaultProfileImg from "../../assets/image/defaultProfileImg.png"
 import { getFileName } from '../../utils/getFileName';
@@ -918,7 +919,9 @@ const CommunityPostView = () => {
             </div>
 
             {!userId ? (
-              <GuestPostAuthorRow />
+              <GuestPostAuthorRow
+                schoolInfo={isInfoPost && accessStatus === 'GRANTED' ? selectedPost.author : undefined}
+              />
             ) : selectedPost.author.id !== 'unknown' ? (
               <div className='flex justify-between gap-[12px] border-b border-[#ECECEC] pb-[15px] sm:flex-row sm:items-center '>
                 <button
@@ -951,12 +954,7 @@ const CommunityPostView = () => {
                     <div className='text-[14px] font-semibold text-[var(--ColorBlack,#202023)]'>
                       {selectedPost.author.name}
                     </div>
-                    <div className='text-[12px] text-[var(--ColorGray3,#646464)]'>
-                      {selectedPost.author.major}
-                      {selectedPost.author.studentId
-                        ? ` ${selectedPost.author.studentId}학번`
-                        : ''}
-                    </div>
+                    <PostAuthorSchoolInfo {...selectedPost.author} />
                   </div>
                 </button>
                 {!isPostMine && !isAdminUserId(selectedPost.author.id) ? (
