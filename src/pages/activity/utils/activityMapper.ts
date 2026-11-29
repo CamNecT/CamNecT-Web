@@ -69,6 +69,8 @@ export const mapListItemToActivityPost = (item: ActivityListItem, category: Acti
     content: item.contextPreview,
     categories: item.tags,
     saveCount: item.bookmarkCount,
+    viewCount: item.viewCount,
+    commentCount: item.commentCount,
     createdAt: item.createdAt,
     author: {
       id: '',
@@ -90,7 +92,7 @@ export const mapDetailToActivityPost = (
   detailData: ActivityDetailData,
   tagIdToNameMap: Map<number, string>
 ): ActivityPostDetail => {
-  const { activity, attachment, tagIds, isBookmarked, bookmarkCount, author } = detailData;
+  const { activity, attachment, tagIds, isBookmarked, bookmarkCount, author, commentCount } = detailData;
 
   return {
     id: String(activity.activityId),
@@ -99,6 +101,8 @@ export const mapDetailToActivityPost = (
     content: activity.context,
     categories: (tagIds ?? []).map(id => tagIdToNameMap.get(id) ?? '').filter(Boolean),
     saveCount: bookmarkCount,
+    viewCount: activity.viewCount,
+    commentCount,
     createdAt: activity.createdAt,
     author: mapProfilePreviewToAuthor(author),
     status: activity.status,

@@ -195,6 +195,8 @@ export interface ActivityItem {
   thumbnailUrl: string;
   tags: string[];
   bookmarkCount: number;
+  viewCount: number;
+  commentCount: number;
   organizer: string;
   applyEndDate: string;  // "YYYY-MM-DD"
   status: 'OPEN' | 'CLOSED';

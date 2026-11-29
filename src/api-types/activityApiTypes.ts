@@ -23,6 +23,8 @@ export interface ActivityListItem {
   thumbnailUrl: string | null;
   tags: string[];
   bookmarkCount: number;
+  viewCount: number;
+  commentCount: number;
   organizer: string;
   applyEndDate: string; // "YYYY-MM-DD"
   status: ActivityStatus;
@@ -141,6 +143,7 @@ export interface RecruitmentItem {
 
 export interface ActivityDetail {
   activityId: number;
+  viewCount: number;
   title: string;
   category: ActivityCategory;
   organizer: string;
@@ -162,6 +165,7 @@ export interface ActivityDetailData {
   isMine: boolean;
   author: ProfilePreview | null;
   activity: ActivityDetail;
+  commentCount: number;
   attachment: ActivityAttachment[] | null;
   tagIds: number[];
   recruitmentList: RecruitmentItem[] | null;

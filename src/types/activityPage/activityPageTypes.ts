@@ -24,6 +24,8 @@ export type ActivityPost = {
   content?: string;
   categories: string[];
   saveCount: number;
+  viewCount?: number;
+  commentCount?: number;
   createdAt: string;
   author: ActivityPostAuthor;
   status?: ActivityPostStatus;
