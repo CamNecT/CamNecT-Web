@@ -338,14 +338,22 @@ export const ExternalActivityPostPage = () => {
                         </span>
 
                         {/* 주최자 정보 */}
-                        <div className='flex items-center'>
-                            <span className='text-r-18 text-gray-750 pr-[5px]'>
+                        <div className='flex items-center gap-[5px]'>
+                            <span className='text-r-18 text-gray-750 pr-[3px]'>
                                 {selectedPost.organizer || '주최자 정보 없음'}
                             </span>
-                            <Icon name='bookmark_stroke' className='w-[15px] h-[15px]'/>
-                            <span className='text-r-12 text-gray-650'>
-                                {selectedPost.saveCount}
-                            </span>
+                            <div className='flex gap-[2px]'>
+                                <Icon name='visible' className='w-[15px] h-[15px]'/>
+                                <span className='text-r-12 text-gray-650'>
+                                    {selectedPost.viewCount}
+                                </span>
+                            </div>
+                            <div className='flex gap-[2px]'>
+                                <Icon name='bookmark_stroke' className='w-[15px] h-[15px]'/>
+                                <span className='text-r-12 text-gray-650'>
+                                    {selectedPost.saveCount}
+                                </span>
+                            </div>
                         </div>
                     </div>
 

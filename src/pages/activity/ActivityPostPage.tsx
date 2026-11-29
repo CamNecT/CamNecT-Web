@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Category from '../../components/Category';
 import BottomSheetIcon from '../../components/BottomSheetModal/Icon';
+import Icon from '../../components/Icon';
 import PopUp from '../../components/Pop-up';
 import BottomSheetModal from '../../components/BottomSheetModal/BottomSheetModal';
 import { HeaderLayout } from '../../layouts/HeaderLayout';
@@ -32,7 +33,7 @@ import CommentListItem from '../community/components/CommentItem';
 import { useCommentActions } from '../community/hooks/useCommentActions';
 import { mapFlatCommentsToTree } from '../../utils/communityMapper';
 import type { CommentItem } from '../../types/community';
-import type { ActivityCommentItem } from '../../api-types/activityApiTypes';
+import type { ActivityCommentItem, ActivityDetailResponse } from '../../api-types/activityApiTypes';
 import { useCommunityErrorPopup } from '../community/hooks/useCommunityErrorPopup';
 import GuestLoginModal from '../../components/guest/GuestLoginModal';
 import GuestContentBlur from '../../components/guest/GuestContentBlur';
@@ -201,11 +202,23 @@ const ActivityPostContent = ({
     [commentItemsFromApi],
   );
 
+  // 상세 응답의 댓글 수를 작성/삭제 직후 바로 반영
+  // 상세를 다시 불러오면 조회수가 올라가므로 refetch 대신 캐시 값만 조정
+  const adjustDetailCommentCount = (delta: number) => {
+    queryClient.setQueryData<ActivityDetailResponse>(['activityDetail', activityId], (prev) =>
+      prev
+        ? {
+            ...prev,
+            data: { ...prev.data, commentCount: Math.max(0, prev.data.commentCount + delta) },
+          }
+        : prev,
+    );
+  };
+
   const {
     isSubmittingComment,
     commentContent,
     setCommentContent,
-    commentCount,
     sortedComments,
     editingCommentId,
     editingCommentContent,
@@ -237,6 +250,7 @@ const ActivityPostContent = ({
               ? numericParentId
               : null,
         });
+        adjustDetailCommentCount(1);
         await refetchComments();
         return true;
       } catch (error) {
@@ -249,6 +263,7 @@ const ActivityPostContent = ({
       if (!Number.isInteger(numericCommentId) || numericCommentId < 1) return;
       try {
         await deleteActivityComment(numericCommentId);
+        adjustDetailCommentCount(-1);
         await refetchComments();
       } catch (error) {
         showCommunityError(error, 'commentDelete');
@@ -419,17 +434,18 @@ const ActivityPostContent = ({
         </div>
         <div className='flex flex-wrap items-center gap-[10px] text-[12px] text-[var(--ColorGray3,#646464)]'>
           <div className='flex items-center gap-[3px]'>
-            <svg viewBox='0 0 11 12' fill='none' className='w-[11px] h-[12px]'>
-              <path 
-                d='M9.22867 0.697692C9.962 0.775908 10.5 1.3558 10.5 2.03286V11.5L5.5 9.20853L0.5 11.5V2.03286C0.5 1.3558 1.03733 0.775908 1.77133 0.697692C4.24879 0.434103 6.75121 0.434103 9.22867 0.697692Z' 
-                stroke='#646464' 
-                strokeLinecap='round' 
-                strokeLinejoin='round'
-              />
-            </svg>
+            <Icon name='visible' className='h-[12px] w-[12px] text-[var(--ColorGray3,#646464)]' />
+            <span>{selectedPost.viewCount}</span>
+          </div>
+          <div className='flex items-center gap-[3px]'>
+            <Icon name='bookmark_stroke' className='h-[12px] w-[12px] text-[var(--ColorGray3,#646464)]' />
             <span>{selectedPost.saveCount}</span>
           </div>
-          <span className='text-[var(--ColorGray2,#A1A1A1)]'>
+          <div className='flex items-center gap-[3px]'>
+            <Icon name='comment' className='h-[12px] w-[12px] text-gray-750' />
+            <span>{selectedPost.commentCount}</span>
+          </div>
+          <span className='text-gray-650'>
             {formatPostDisplayDate(selectedPost.createdAt)}
           </span>
         </div>
@@ -439,7 +455,7 @@ const ActivityPostContent = ({
 
   // 작성자 정보 (프로필/커피챗)
   const authorBlock = (
-    <div className='flex justify-between gap-[12px] border-b border-[#ECECEC] pb-[15px] sm:flex-row sm:items-center '>
+    <div className='flex justify-between gap-[12px] border-b border-gray-150 pb-[15px] sm:flex-row sm:items-center '>
       <button
         type='button'
         disabled={isMine || isAdminAuthor}
@@ -548,7 +564,7 @@ const ActivityPostContent = ({
   const commentsSection = (
     <section className='flex flex-col'>
       <div className='px-[25px] pb-[15px] pt-[20px] text-[16px] font-semibold text-[var(--ColorBlack,#202023)]'>
-        댓글 ({commentCount})
+        댓글 ({selectedPost.commentCount})
       </div>
       {isLoadingComments ? (
         <div className='flex items-center justify-center px-[25px] py-[30px] text-m-14 text-[var(--ColorGray2,#A1A1A1)]'>

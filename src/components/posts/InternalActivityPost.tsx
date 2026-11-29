@@ -3,6 +3,7 @@ import type { ActivityPost } from '../../types/activityPage/activityPageTypes';
 import { formatTimeAgo } from '../../utils/formatDate';
 import replaceImg from "../../assets/image/replaceImg.png"
 import PressableMotion from '../PressableMotion';
+import Icon from '../Icon';
 
 const REPLACE_IMAGE = replaceImg;
 
@@ -61,15 +62,16 @@ const InternalActivityPost = ({
           <div className='flex items-center gap-[6px] text-r-12-hn text-gray-650'>
             <div className='flex items-center gap-[5px]'>
               <div className='flex items-center gap-[3px]'>
-                <svg width='11' height='12' viewBox='0 0 11 12' fill='none' xmlns='http://www.w3.org/2000/svg'>
-                  <path 
-                    d='M9.22867 0.697692C9.962 0.775908 10.5 1.3558 10.5 2.03286V11.5L5.5 9.20853L0.5 11.5V2.03286C0.5 1.3558 1.03733 0.775908 1.77133 0.697692C4.24879 0.434103 6.75121 0.434103 9.22867 0.697692Z' 
-                    stroke='#A1A1A1' 
-                    strokeLinecap='round' 
-                    strokeLinejoin='round'
-                  />
-                </svg>
+                <Icon name='visible' className='h-[15px] w-[15px]' />
+                <span>{post.viewCount}</span>
+              </div>
+              <div className='flex items-center gap-[3px]'>
+                <Icon name='bookmark_stroke' className='h-[15px] w-[15px]' />
                 <span>{post.saveCount}</span>
+              </div>
+              <div className='flex items-center gap-[3px]'>
+                <Icon name='comment' className='h-[13px] w-[13px]' />
+                <span>{post.commentCount}</span>
               </div>
             </div>
             <span>|</span>
