@@ -147,7 +147,7 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
     return (
         <div className="absolute inset-0 bg-white px-[25px] flex flex-col overflow-hidden">
             <h1 className="pt-[86px] text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900 flex-none relative z-10">
-                학교를 인증해주세요!
+                건국대 학생 · 동문 인증
             </h1>
 
             <h2 className="pt-[10px] text-m-14 text-gray-750 tracking-[-0.56px] leading-[140%]">
@@ -276,8 +276,8 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
                 <PopUp
                     isOpen={showMountPopUp}
                     type="info"
-                    title="본인의 현재 상태를 선택해주세요"
-                    content="상태에 따라 제출 서류가 달라질 수 있습니다."
+                    title="학적 상태를 선택해 주세요"
+                    content="상태에 따라 제출 서류가 달라집니다."
                     leftButtonText="졸업생"
                     rightButtonText="재학/휴학생"
                     onLeftClick={() => {
