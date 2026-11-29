@@ -20,6 +20,7 @@ import PopUp from '../../components/Pop-up';
 import { getRequestErrorKind, type RequestErrorPopupConfig } from '../../components/requestErrorPopup';
 import ReportModal from '../../components/report/ReportModal';
 import Toast from '../../components/Toast';
+import { getPostPageMetadata, usePageMetadata } from '../../hooks/usePageMetadata';
 import { useToast } from '../../hooks/useToast';
 import { BottomChat } from '../../layouts/BottomChat/BottomChat';
 import { HeaderLayout } from '../../layouts/HeaderLayout';
@@ -48,6 +49,10 @@ import type {
 } from '../../api-types/communityApiTypes';
 
 const DEFAULT_PROFILE_IMAGE = defaultProfileImg;
+const COMMUNITY_POST_METADATA = {
+  title: '건국대 커뮤니티 | CamNect',
+  description: '건국대 학생과 동문이 나누는 학교생활 정보와 질문을 둘러보세요.',
+};
 
 type PopUpConfig = RequestErrorPopupConfig & {
   type: 'info' | 'warning' | 'confirm' | 'error' | 'loading';
@@ -74,8 +79,10 @@ const CommunityPostPage = () => {
   const userId = useAuthStore((state) => state.isAuthenticated ? state.user?.id : undefined);
   const { state } = useLocation();
   const summary = (state as { guestQuestion?: GuestQuestionSummary } | null)?.guestQuestion;
+  const isGuestQuestionPreview = !userId && summary && summary.id === postId;
+  usePageMetadata(isGuestQuestionPreview ? COMMUNITY_POST_METADATA : null);
 
-  if (!userId && summary && summary.id === postId) {
+  if (isGuestQuestionPreview) {
     return <GuestQuestionPreview summary={summary} />;
   }
 
@@ -162,6 +169,10 @@ const CommunityPostView = () => {
     isLoading: isDetailLoading,
     hasLoadError: hasDetailLoadError,
   } = usePost({ postId, onError: handlePostDetailError });
+  // 검색용 제목·설명은 공개 정보글만 사용 (로그인 후 열람 가능한 질문글은 제외)
+  const publicPost = isInfoPost && selectedPost?.accessStatus === 'GRANTED' ? selectedPost : undefined;
+  usePageMetadata(getPostPageMetadata(COMMUNITY_POST_METADATA, publicPost));
+
   const selectedTargetUserId = selectedTarget === 'post'
     ? selectedPost?.author.id
     : selectedCommentForOptions?.author.id;
