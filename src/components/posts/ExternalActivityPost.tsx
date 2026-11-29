@@ -3,6 +3,7 @@ import type { ActivityPost } from '../../types/activityPage/activityPageTypes';
 import { formatOnlyDate, getDDay } from '../../utils/formatDate';
 import replaceImg from "../../assets/image/replaceImg.png"
 import PressableMotion from '../PressableMotion';
+import Icon from '../Icon';
 
 const REPLACE_IMAGE = replaceImg;
 
@@ -36,26 +37,14 @@ const ExternalActivityPost = ({ post }: ExternalActivityPostProps) => {
       </div>
 
       <div className='flex gap-[16px]'>
-        <div className='flex-1 flex flex-col gap-[10px]'>
-          {/* Title & Bookmark Count */}
-          <div className='flex gap-[8px] items-center'>
+        <div className='min-w-0 flex-1 flex flex-col gap-[20px] items-start'>
+          <div className='flex flex-col gap-[10px]'>
+            {/* Title */}
             <span className='text-b-20-hn text-gray-900 line-clamp-2'>
               {post.title}
             </span>
-            <div className='flex items-center gap-[3px]'>
-              <svg viewBox='0 0 11 12' fill='none' className='w-[11px] h-[12px] block shrink-0'>
-                <path 
-                  d='M9.22867 0.697692C9.962 0.775908 10.5 1.3558 10.5 2.03286V11.5L5.5 9.20853L0.5 11.5V2.03286C0.5 1.3558 1.03733 0.775908 1.77133 0.697692C4.24879 0.434103 6.75121 0.434103 9.22867 0.697692Z' 
-                  stroke='#A1A1A1' 
-                  strokeLinecap='round' 
-                  strokeLinejoin='round'
-                />
-              </svg>
-              <span className='text-r-12-hn text-gray-650'>{post.saveCount}</span>
-            </div>
-          </div>
 
-          <div className='flex flex-col gap-[30px] items-start'>
+            {/* 주최자/접수 마감 (취업정보는 본문 미리보기) */}
             <div className='flex flex-col gap-[5px] text-r-14-hn text-gray-750'>
               {isJobPost ? (
                 <span className='text-r-14 min-h-[42px] line-clamp-2'>{post.content}</span>
@@ -66,18 +55,31 @@ const ExternalActivityPost = ({ post }: ExternalActivityPostProps) => {
                 </>
               )}
             </div>
-            {dDay !== null && (
-              <div className='flex justify-center items-center px-[12px] py-[6px] rounded-[20px] bg-primary text-b-14-hn text-white'>
-                {post.status === 'CLOSED'
-                  ? '마감'
-                  : dDay > 0
-                    ? `D-${dDay}`
-                    : dDay === 0
-                      ? 'D-Day'
-                      : '마감'}
+
+            {/* 조회수/북마크 수 */}
+            <div className='flex items-center gap-[5px] text-r-12-hn text-gray-650'>
+              <div className='flex items-center gap-[2px]'>
+                <Icon name='visible' className='h-[15px] w-[15px]' />
+                <span>{post.viewCount}</span>
               </div>
-            )}
+              <div className='flex items-center gap-[2px]'>
+                <Icon name='bookmark_stroke' className='h-[15px] w-[15px]' />
+                <span>{post.saveCount}</span>
+              </div>
+            </div>
           </div>
+
+          {dDay !== null && (
+            <div className='flex justify-center items-center px-[12px] py-[6px] rounded-[20px] bg-primary text-b-14-hn text-white'>
+              {post.status === 'CLOSED'
+                ? '마감'
+                : dDay > 0
+                  ? `D-${dDay}`
+                  : dDay === 0
+                    ? 'D-Day'
+                    : '마감'}
+            </div>
+          )}
         </div>
 
         {thumbnailUrl && thumbnailUrl !== "기본이미지" && (
