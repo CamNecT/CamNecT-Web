@@ -1,15 +1,93 @@
 import { useEffect, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { matchPath, Outlet, useLocation, useMatches } from 'react-router-dom';
 import GlobalOfflineBanner from './components/GlobalOfflineBanner';
 import { ScrollToTop } from './components/ScrollToTop';
 import { useUnreadCountQuery } from './hooks/useChatQuery';
 import { useGlobalNetworkStatus } from './hooks/useGlobalNetworkStatus';
+import { defaultPageMetadata, usePageMetadata, type PageMetadata } from './hooks/usePageMetadata';
 import { useSocketInitializer } from './hooks/useSocketInitializer';
 import { useAuthStore } from './store/useAuthStore';
 import './styles/global.css';
 
+const externalActivityMetadata = {
+  title: '대외활동 | CamNect',
+  description: '건국대 학생과 동문을 위한 대외활동과 공모전 공고를 확인하세요.',
+};
+
+const activityTabMetadata = new Map<string, PageMetadata>([
+  ['external', externalActivityMetadata],
+  ['job', {
+    title: '취업정보 | CamNect',
+    description: '건국대 학생과 동문을 위한 채용 공고와 취업정보를 확인하세요.',
+  }],
+  ['study', { title: '건국대 스터디 | CamNect' }],
+  ['club', { title: '건국대 동아리 | CamNect' }],
+]);
+
+const sectionTitles = {
+  '/home/notices': '알림',
+  '/community': '건국대 커뮤니티',
+  '/activity/internal': '건국대 동아리·스터디',
+  '/activity/write': '건국대 동아리·스터디',
+  '/activity/edit': '건국대 동아리·스터디',
+  '/activity/external': '대외활동·취업정보',
+  '/activity/recruit': '팀원 모집',
+  '/alumni': '건국대 동문 찾기',
+  '/chat': '건국대 동문과의 커피챗',
+  '/schedule': '일정',
+  '/me': '마이페이지',
+  '/shop': '기프티콘 샵',
+  '/login': '로그인',
+  '/signup': '회원가입',
+  '/find-account': '계정 찾기',
+  '/admin/post/external': '대외활동',
+  '/admin/post/job': '취업정보',
+  '/admin': '관리자',
+};
+
+const getPageMetadata = (pathname: string, search: string): PageMetadata => {
+  const path = pathname.toLowerCase().replace(/\/+$/, '');
+  const tab = new URLSearchParams(search).get('tab') ?? '';
+
+  if (path === '/home') {
+    return {
+      title: '건국대 학생·동문 커뮤니티 홈 | CamNect',
+      description: '캠넥트 홈에서 건국대 정보게시판과 주목받는 공모전을 둘러보세요.',
+    };
+  }
+
+  if (path === '/community') {
+    return tab === 'info'
+      ? {
+          title: '건국대 정보게시판 | CamNect',
+          description: '건국대 학생과 동문이 공유하는 학교생활·진로 정보글을 읽어보세요.',
+        }
+      : {
+          title: '건국대 커뮤니티 | CamNect',
+          description: '건국대 학생과 동문이 나누는 학교생활 정보와 질문을 둘러보세요.',
+        };
+  }
+
+  if (path === '/activity') return activityTabMetadata.get(tab) ?? externalActivityMetadata;
+
+  if (matchPath('/activity/:activityId/recruit-write/*', path)) {
+    return { title: '팀원 모집 | CamNect' };
+  }
+
+  const section = Object.entries(sectionTitles).find(([prefix]) =>
+    path === prefix || path.startsWith(`${prefix}/`),
+  );
+  return section ? { title: `${section[1]} | CamNect` } : defaultPageMetadata;
+};
+
 function App() {
   const [isLoaded, setIsLoaded] = useState(false);
+  const { pathname, search } = useLocation();
+  const routeHandle = useMatches().at(-1)?.handle as { managesPageMetadata?: boolean } | undefined;
+
+  // 홈·목록은 URL 기준, 글 상세는 API 응답 기준으로 제목·설명 설정
+  // 상세 경로의 handle이 켜져 있으면 App에서 갱신 X (글 제목 덮어쓰기 방지)
+  usePageMetadata(routeHandle?.managesPageMetadata ? null : getPageMetadata(pathname, search));
 
   // 앱이 켜질 때 로컬스토리지에 저장된 로그인 정보를 불러옵니다.
   useEffect(() => {

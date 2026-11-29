@@ -1,8 +1,8 @@
 import defaultImg from '../../../assets/image/defaultProfileImg.png';
-import Button from '../../../components/Button';
 import Category from '../../../components/Category';
-import { LinkifiedText } from '../../../components/LinkifiedText';
+import { ExpandableIntroduction } from '../../../components/ExpandableIntroduction';
 import type { AlumniProfile } from '../../../types/alumni/alumniTypes';
+import AlumniCoffeeChatButton from './AlumniCoffeeChatButton';
 import FollowButton from './FollowButton';
 
 type ProfileOverviewSectionProps = {
@@ -17,6 +17,9 @@ type ProfileOverviewSectionProps = {
   onFollowToggle: () => void;
   onCoffeeChatClick: () => void;
 };
+
+const introductionPositionClassName = '[padding-top:clamp(8px,3cqw,11px)] [grid-column:2/3] [grid-row:2/3]';
+const introductionTextClassName = 'text-r-14 text-[color:var(--ColorGray2,#A1A1A1)]';
 
 const ProfileOverviewSection = ({
   profile,
@@ -89,20 +92,25 @@ const ProfileOverviewSection = ({
           <div aria-hidden className='h-full [grid-column:1/2] [grid-row:2/3]' />
         )}
 
-        <p className='line-clamp-3 whitespace-pre-line text-r-14 text-[color:var(--ColorGray2,#A1A1A1)] [padding-top:clamp(8px,3cqw,11px)] [grid-column:2/3] [grid-row:2/3]'>
-          <LinkifiedText text={profile.intro} />
-        </p>
+        {profile.intro.trim() ? (
+          <ExpandableIntroduction
+            text={profile.intro}
+            className={introductionPositionClassName}
+            textClassName={introductionTextClassName}
+          />
+        ) : (
+          <p className={`${introductionPositionClassName} ${introductionTextClassName}`}>
+            아직 등록된 자기소개가 없어요
+          </p>
+        )}
       </div>
     </section>
 
     {(hasChat || canRequestCoffeeChat) && (
       <section className='flex [padding:0_clamp(18px,7cqw,25px)_clamp(24px,8cqw,30px)]'>
-        <Button
-          label={hasChat ? (isChatPending ? '채팅방 확인 중' : '채팅방으로 이동') : '커피챗 요청하기'}
-          font='sb-14'
-          type='button'
-          className={`h-auto w-full max-w-none rounded-[clamp(8px,2.8cqw,10px)] py-[10px] ${hasChat ? 'border border-[var(--ColorMain,#00C56C)] bg-white text-[var(--ColorMain,#00C56C)]' : 'bg-[var(--ColorMain,#00C56C)]'}`}
-          disabled={hasChat && isChatPending}
+        <AlumniCoffeeChatButton
+          hasChat={hasChat}
+          isPending={isChatPending}
           onClick={hasChat ? onChatClick : onCoffeeChatClick}
         />
       </section>

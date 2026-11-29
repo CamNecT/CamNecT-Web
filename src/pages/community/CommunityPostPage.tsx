@@ -1,19 +1,26 @@
-import type { AxiosError } from 'axios';
-import { useMutation } from '@tanstack/react-query';
+import { isAxiosError, type AxiosError } from 'axios';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { acceptCommunityComment, createCommunityComment, deleteCommunityComment, deleteCommunityPost, getCommunityPostComments, postCommunityBookmark, postCommunityLike, purchaseCommunityPostAccess, updateCommunityComment } from '../../api/community';
 import BottomSheetModalPost, {
   type ActionItem,
 } from '../../components/BottomSheetModal/BottomSheetModal-post';
+import GuestContentBlur from '../../components/guest/GuestContentBlur';
+import { GuestPostAuthorRow } from './components/GuestPostAuthor';
+import { GuestQuestionPreview, type GuestQuestionSummary } from './components/GuestQuestionPreview';
+import { FullLayout } from '../../layouts/FullLayout';
+import { pointHistoryKey } from '../shop/hooks/useShopHistoryQuery';
+import { GuestPostAttachment } from './components/GuestPostAttachment';
 import Button from '../../components/Button';
 import Category from '../../components/Category';
-import Icon from '../../components/Icon';
 import ImagePopUp from '../../components/ImagePopUp';
 import { LinkifiedText } from '../../components/LinkifiedText';
 import PopUp from '../../components/Pop-up';
+import { getRequestErrorKind, type RequestErrorPopupConfig } from '../../components/requestErrorPopup';
 import ReportModal from '../../components/report/ReportModal';
 import Toast from '../../components/Toast';
+import { getPostPageMetadata, usePageMetadata } from '../../hooks/usePageMetadata';
 import { useToast } from '../../hooks/useToast';
 import { BottomChat } from '../../layouts/BottomChat/BottomChat';
 import { HeaderLayout } from '../../layouts/HeaderLayout';
@@ -28,12 +35,13 @@ import { useCommentActions } from './hooks/useCommentActions';
 import { usePost } from './hooks/usePost';
 import { findCommentAuthorId } from './utils/comment';
 import { isEditOption, type OptionItemId } from './utils/option';
-import { formatPostDisplayDate } from './utils/post';
+import { PostAuthorSchoolInfo } from './components/PostAuthorSchoolInfo';
+import { PostMetadata } from './components/PostMetadata';
 import defaultProfileImg from "../../assets/image/defaultProfileImg.png"
 import { getFileName } from '../../utils/getFileName';
 import { getServerErrorCode } from '../../utils/getServerErrorCode';
 import { COMMUNITY_ERROR_CODES } from '../../constants/serverErrors/communityErrors';
-import { useCommunityErrorPopup } from './hooks/useCommunityErrorPopup';
+import { useCommunityErrorPopup, type CommunityErrorOperation } from './hooks/useCommunityErrorPopup';
 import type {
   CommunityAccessStatus,
   CommunityErrorResponse,
@@ -41,10 +49,14 @@ import type {
 } from '../../api-types/communityApiTypes';
 
 const DEFAULT_PROFILE_IMAGE = defaultProfileImg;
+const COMMUNITY_POST_METADATA = {
+  title: '건국대 커뮤니티 | CamNect',
+  description: '건국대 학생과 동문이 나누는 학교생활 정보와 질문을 둘러보세요.',
+};
 
-type PopUpConfig = {
+type PopUpConfig = RequestErrorPopupConfig & {
   type: 'info' | 'warning' | 'confirm' | 'error' | 'loading';
-  title: string;
+  title?: string;
   content?: string;
   titleSecondary?: string;
   leftButtonText?: string;
@@ -64,15 +76,34 @@ type ReportTarget = {
 
 const CommunityPostPage = () => {
   const { postId } = useParams();
+  const userId = useAuthStore((state) => state.isAuthenticated ? state.user?.id : undefined);
+  const { state } = useLocation();
+  const summary = (state as { guestQuestion?: GuestQuestionSummary } | null)?.guestQuestion;
+  const isGuestQuestionPreview = !userId && summary && summary.id === postId;
+  usePageMetadata(isGuestQuestionPreview ? COMMUNITY_POST_METADATA : null);
+
+  if (isGuestQuestionPreview) {
+    return <GuestQuestionPreview summary={summary} />;
+  }
+
+  // 같은 상세 URL에서도 접근 권한이 바뀌면 본문·댓글·첨부 상태를 새로 조회한다.
+  return <CommunityPostView key={JSON.stringify([postId, userId])} />;
+};
+
+const CommunityPostView = () => {
+  const { postId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const authUser = useAuthStore((state) => state.user);
+  const { key: locationKey } = useLocation();
+  const authUser = useAuthStore((state) => state.isAuthenticated ? state.user : null);
+  const queryClient = useQueryClient();
   // 인증 정보가 없을 때 가상 사용자로 소유권을 판단하거나 댓글 작성자를 만들지 않는다.
   const currentUser = authUser
     ? { id: authUser.id, name: authUser.name ?? '', major: '', studentId: '' }
     : null;
   const currentUserIdForOwnership = authUser?.id;
   const userId = authUser?.id;
+  const [requiresLogin, setRequiresLogin] = useState(false);
   // 옵션/팝업/이미지 실패 등 화면 단일 상태
   const [isOptionOpen, setIsOptionOpen] = useState(false);
   const [selectedIsMine, setSelectedIsMine] = useState(false);
@@ -83,9 +114,18 @@ const CommunityPostPage = () => {
   const [popUpConfig, setPopUpConfig] = useState<PopUpConfig | null>(null);
   const { errorPopup, showCommunityError, closeCommunityError } =
     useCommunityErrorPopup();
+  const entryOperationRef = useRef<CommunityErrorOperation>({});
+  const nextCommentOperationRef = useRef<CommunityErrorOperation | null>(null);
   const handlePostDetailError = useCallback(
-    (error: unknown) => showCommunityError(error, 'postDetail'),
-    [showCommunityError],
+    (error: unknown) => {
+      if (!userId && isAxiosError(error) && error.response?.status === 401 &&
+          getServerErrorCode(error) === COMMUNITY_ERROR_CODES.missingTokenType) {
+        setRequiresLogin(true);
+        return;
+      }
+      showCommunityError(error, 'postDetail', entryOperationRef.current);
+    },
+    [showCommunityError, userId],
   );
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
@@ -117,6 +157,7 @@ const CommunityPostPage = () => {
   const {
     selectedPost,
     isQuestionPost,
+    isInfoPost,
     isPostMine,
     isAdopted,
     showAdoptButton,
@@ -128,6 +169,10 @@ const CommunityPostPage = () => {
     isLoading: isDetailLoading,
     hasLoadError: hasDetailLoadError,
   } = usePost({ postId, onError: handlePostDetailError });
+  // 검색용 제목·설명은 공개 정보글만 사용 (로그인 후 열람 가능한 질문글은 제외)
+  const publicPost = isInfoPost && selectedPost?.accessStatus === 'GRANTED' ? selectedPost : undefined;
+  usePageMetadata(getPostPageMetadata(COMMUNITY_POST_METADATA, publicPost));
+
   const selectedTargetUserId = selectedTarget === 'post'
     ? selectedPost?.author.id
     : selectedCommentForOptions?.author.id;
@@ -139,7 +184,9 @@ const CommunityPostPage = () => {
     (isPostMine ? 'GRANTED' : 'NEED_PURCHASE');
   const isLockedQuestion =
     isQuestionPost && !isPostMine && accessStatus !== 'GRANTED';
+  // 비회원 댓글 영역은 자리표시자만 그리므로 댓글 요청도 생략한다.
   const canLoadComments =
+    Boolean(userId) &&
     selectedPost != null &&
     String(selectedPost.id) === String(postId) &&
     !isLockedQuestion;
@@ -153,7 +200,10 @@ const CommunityPostPage = () => {
     onSuccess: (response) => {
       setMyPoints(response.data.remainingPoints);
       setAccessStatusOverride(response.data.accessStatus);
-      refetchPost();
+      // 구매로 잠금이 풀리면 아래 effect가 첫 댓글 목록을 별도로 불러온다.
+      const operation: CommunityErrorOperation = {};
+      nextCommentOperationRef.current = operation;
+      refetchPost((error) => showCommunityError(error, 'postDetail', operation));
       closePopUp();
       setToastMessage('구매 성공! 이제 질문글을 열람할 수 있어요');
       openToast();
@@ -184,7 +234,7 @@ const CommunityPostPage = () => {
   }, [selectedPost, likedByMe]);
 
   const loadComments = useCallback(
-    async (append = false) => {
+    async (append = false, operation?: CommunityErrorOperation) => {
       // 댓글 권한은 게시글 상세의 accessStatus로 먼저 판단해 잠긴 질문글의 불필요한 403 요청을 막는다.
       if (!postId || !canLoadComments || (append && isLoadingComments)) return;
       const numericPostId = Number(postId);
@@ -227,10 +277,10 @@ const CommunityPostPage = () => {
         const axiosError = error as AxiosError<CommunityErrorResponse>;
         // 숨김·삭제 게시글의 댓글 조회 차단(43925)은 일반 빈 댓글과 구분해 안내한다.
         const isPostAccessBlocked =
-          getServerErrorCode(axiosError) === COMMUNITY_ERROR_CODES.postUnavailable;
+          !getRequestErrorKind(error) && getServerErrorCode(axiosError) === COMMUNITY_ERROR_CODES.postUnavailable;
         setCommentAccessBlocked(isPostAccessBlocked);
         if (!isPostAccessBlocked) {
-          showCommunityError(error, 'commentList');
+          showCommunityError(error, 'commentList', operation);
         }
         if (!append) setCommentItemsFromApi([]);
       } finally {
@@ -248,7 +298,11 @@ const CommunityPostPage = () => {
     // 상세 조회가 현재 게시글의 열람 권한을 확정한 뒤에만 댓글 첫 페이지를 요청한다.
     // 구매 성공으로 잠금이 해제되면 canLoadComments가 true로 바뀌어 댓글을 자동으로 불러온다.
     if (!canLoadComments) return;
-    const timer = window.setTimeout(() => void loadComments(false), 0);
+    const timer = window.setTimeout(() => {
+      const pendingOperation = nextCommentOperationRef.current;
+      nextCommentOperationRef.current = null;
+      void loadComments(false, pendingOperation ?? entryOperationRef.current);
+    }, 0);
     return () => window.clearTimeout(timer);
     // loadComments의 커서 상태 변경으로 첫 페이지가 반복 호출되지 않도록 실행 조건만 의존한다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -259,8 +313,8 @@ const CommunityPostPage = () => {
     [commentItemsFromApi],
   );
 
-  const refreshComments = useCallback(async () => {
-    await loadComments(false);
+  const refreshComments = useCallback(async (operation?: CommunityErrorOperation) => {
+    await loadComments(false, operation);
   }, [loadComments]);
 
   // 댓글 상태/액션 묶음
@@ -377,14 +431,27 @@ const CommunityPostPage = () => {
     return () => window.cancelAnimationFrame(frameId);
   }, [highlightComment, searchParams, sortedComments.length]);
 
+  const handleBack = () => {
+    // 공유 링크로 앱의 첫 화면에 들어오면 이전 방문 대신 해당 게시판 목록을 연다.
+    const historyIndex = window.history.state?.idx;
+    const hasPreviousEntry = typeof historyIndex === 'number' ? historyIndex > 0 : locationKey !== 'default';
+    if (hasPreviousEntry) {
+      navigate(-1);
+      return;
+    }
+
+    const fallback = selectedPost ? `/community?tab=${isQuestionPost ? 'question' : 'info'}` : '/community';
+    navigate(fallback, { replace: true });
+  };
+
   const communityErrorPopUpConfig: PopUpConfig | null = errorPopup
     ? {
         type: 'error',
         ...errorPopup,
         onClick: () => {
           closeCommunityError();
-          // 상세 조회 자체가 실패한 경우 빈 상세 화면에 남지 않고 이전 진입 화면으로 복귀한다.
-          if (!selectedPost) navigate(-1);
+          // 서버·연결 오류는 상세 화면에 남겨 사용자가 직접 다시 시도할 수 있게 한다.
+          if (!selectedPost && !errorPopup.requestError) handleBack();
         },
       }
     : null;
@@ -395,20 +462,16 @@ const CommunityPostPage = () => {
         type: 'loading',
         title: '게시글을 불러오는 중입니다',
       }
-    : !userId
-      ? {
-          type: 'confirm',
-          title: '로그인이 필요합니다',
-          content: '서비스를 이용하시려면 로그인을 해주세요.',
-          buttonText: '로그인하러 가기',
-          onClick: () => navigate('/login', { replace: true }),
-        }
-      : communityErrorPopUpConfig ?? popUpConfig;
+    : communityErrorPopUpConfig ?? popUpConfig;
 
   const handleRetryPostDetail = () => {
     closeCommunityError();
-    refetchPost();
+    const operation: CommunityErrorOperation = {};
+    nextCommentOperationRef.current = operation;
+    refetchPost((error) => showCommunityError(error, 'postDetail', operation));
   };
+
+  if (requiresLogin) return <GuestQuestionPreview />;
 
   if (!selectedPost) {
     return (
@@ -418,18 +481,10 @@ const CommunityPostPage = () => {
             title='커뮤니티'
             largeTouchTarget
             leftAction={{
-              // 상세 진입 경로를 유지하기 위해 고정 경로 대신 이전 페이지로 이동한다.
-              onClick: () => navigate(-1),
+              onClick: handleBack,
               ariaLabel: '이전 페이지로 이동',
             }}
-            rightActions={[
-              {
-                icon: 'more_menu',
-                onClick: () => {},
-                ariaLabel: '게시글 옵션 열기',
-                style: { color: 'var(--ColorBlack,#202023)' },
-              },
-            ]}
+
           />
         }
       >
@@ -458,6 +513,8 @@ const CommunityPostPage = () => {
           <PopUp
             isOpen={true}
             type={activePopUpConfig.type}
+            requestError={activePopUpConfig.requestError}
+            guidance={activePopUpConfig.guidance}
             title={activePopUpConfig.title}
             titleSecondary={activePopUpConfig.titleSecondary}
             content={activePopUpConfig.content}
@@ -520,8 +577,12 @@ const CommunityPostPage = () => {
             commentId: numericCommentId,
             params: { userId: numericUserId },
           });
-          refetchPost();
-          await refreshComments();
+          // 채택 성공 응답에는 지급 정보가 없으므로 서버의 포인트 내역만 갱신한다.
+          void queryClient.invalidateQueries({ queryKey: [pointHistoryKey, userId] });
+          void queryClient.invalidateQueries({ queryKey: ['home', numericUserId] });
+          const operation: CommunityErrorOperation = {};
+          refetchPost((error) => showCommunityError(error, 'postDetail', operation));
+          await refreshComments(operation);
         } catch (error) {
           showCommunityError(error, 'commentAccept');
         } finally {
@@ -533,7 +594,7 @@ const CommunityPostPage = () => {
 
   // 구매 확인 및 포인트 검증 플로우
   const handleOpenPurchasePopup = () => {
-    if (accessStatus !== 'NEED_PURCHASE') return;
+    if (!userId || accessStatus !== 'NEED_PURCHASE') return;
     // 구매 처리 중에는 구매 팝업을 다시 열거나 동일 요청을 시작하지 않습니다.
     if (purchasePostAccessPendingRef.current || purchasePostAccessMutation.isPending) return;
     setMyPoints(selectedPost.myPoints ?? 0);
@@ -588,10 +649,13 @@ const CommunityPostPage = () => {
       const response = await postCommunityLike(selectedPost.id, { userId });
       setIsLiked(response.data.liked);
       setLikeCount(response.data.likeCount);
+      if (isInfoPost) {
+        void queryClient.invalidateQueries({ queryKey: [pointHistoryKey, userId] });
+      }
     } catch (error) {
       const axiosError = error as AxiosError<{ code?: number; message?: string }>;
       const code = getServerErrorCode(axiosError);
-      if (code === COMMUNITY_ERROR_CODES.ownPostLikeUnavailable) {
+      if (!getRequestErrorKind(error) && code === COMMUNITY_ERROR_CODES.ownPostLikeUnavailable) {
         setToastMessage('본인의 글에 좋아요를 누를 수 없습니다.');
         openToast();
       } else {
@@ -797,7 +861,7 @@ const CommunityPostPage = () => {
       onEditingChange={setEditingCommentContent}
       onSaveEdit={handleSaveEdit}
       onCancelEdit={handleCancelEdit}
-      onOpenCommentOptions={handleOpenCommentOptions}
+      onOpenCommentOptions={userId && comment.author.id !== 'unknown' ? handleOpenCommentOptions : undefined}
       onOpenAdoptPopup={handleOpenAdoptPopup}
       onReplyClick={handleReplyClick}
       formatDate={formatCommentDisplayDate}
@@ -805,36 +869,37 @@ const CommunityPostPage = () => {
     />
   );
 
+  const Layout = userId ? HeaderLayout : FullLayout;
+
   return (
-    <HeaderLayout
+    <Layout
       headerSlot={
         <MainHeader
           title='커뮤니티'
           largeTouchTarget
           leftAction={{
-            // 상세 진입 경로를 유지하기 위해 고정 경로 대신 이전 페이지로 이동한다.
-            onClick: () => navigate(-1),
+            onClick: handleBack,
             ariaLabel: '이전 페이지로 이동',
           }}
-          rightActions={[
+          rightActions={userId && selectedPost.author.id !== 'unknown' ? [
             {
               icon: 'more_menu',
               onClick: handleOpenPostOptions,
               ariaLabel: '게시글 옵션 열기',
               style: { color: 'var(--ColorBlack,#202023)' },
             },
-          ]}
+          ] : []}
         />
       }
     >
       {selectedPost ? (
         // 이미지·프로필까지 드래그 선택되는 것을 막고, 실제 콘텐츠 텍스트에서만 선택을 다시 허용한다.
-        <main
+        <div
           className='flex w-full select-none justify-center bg-white'
-          style={{ paddingBottom: 'calc(90px + env(safe-area-inset-bottom))' }}
+          style={userId ? { paddingBottom: 'calc(90px + env(safe-area-inset-bottom))' } : undefined}
         >
           <div className='flex w-full max-w-[720px] flex-col sm:px-[25px]'>
-            <section className='flex flex-col gap-[35px] border-b border-[#ECECEC] px-5 pb-[30px] pt-[22px] sm:px-[25px]'>
+            <section className={`flex flex-col border-b border-[#ECECEC] pb-[30px] pt-[22px] ${userId ? 'gap-[35px] px-5 sm:px-[25px]' : 'gap-[25px] px-[25px]'}`}>
             <div className='flex flex-col items-start gap-[20px]'>
               {isQuestionPost ? (
                 <div
@@ -848,100 +913,74 @@ const CommunityPostPage = () => {
                 </div>
               ) : (
                 <div className='text-[12px] font-normal text-[var(--ColorMain,#00C56C)]'>
-                  {selectedPost.boardType} 게시판 &gt;
+                  {selectedPost.boardType} 게시판{userId ? ' >' : ''}
                 </div>
               )}
               <div className='flex flex-col gap-[13px]'>
                 <div className='select-text text-[24px] font-bold leading-[130%] text-black'>
                   {selectedPost.title}
                 </div>
-                <div className='flex flex-wrap items-center gap-[10px] text-[12px] text-[var(--ColorGray3,#646464)]'>
-                  <div className='flex items-center gap-[5px]'>
-                    <div className='flex items-center gap-[3px]'>
-                      <Icon name='thumbs_up_stroke' className='h-[14px] w-[14px]' />
-                      <span>{likeCount}</span>
-                    </div>
-                    
-                    <div className='flex items-center gap-[3px]'>
-                      <Icon name='comment' className='h-[14px] w-[14px]' />
-                      <span>{commentCount}</span>
-                    </div>
-                    <div className='flex items-center gap-[3px]'>
-                      <svg
-                        xmlns='http://www.w3.org/2000/svg'
-                        width='11'
-                        height='12'
-                        viewBox='0 0 11 12'
-                        fill='none'
-                      >
-                        <path
-                          d='M9.22867 0.697692C9.962 0.775908 10.5 1.3558 10.5 2.03286V11.5L5.5 9.20853L0.5 11.5V2.03286C0.5 1.3558 1.03733 0.775908 1.77133 0.697692C4.24879 0.434103 6.75121 0.434103 9.22867 0.697692Z'
-                          stroke='#646464'
-                          strokeLinecap='round'
-                          strokeLinejoin='round'
-                        />
-                      </svg>
-                      <span>{bookmarkCount}</span>
-                    </div>
-                  </div>
-                  <span className='text-[var(--ColorGray2,#A1A1A1)]'>
-                    {formatPostDisplayDate(selectedPost.createdAt)}
-                  </span>
-                </div>
+                <PostMetadata
+                  likes={likeCount}
+                  comments={userId ? commentCount : selectedPost.comments}
+                  bookmarks={bookmarkCount}
+                  createdAt={selectedPost.createdAt}
+                />
               </div>
             </div>
 
-            <div className='flex justify-between gap-[12px] border-b border-[#ECECEC] pb-[15px] sm:flex-row sm:items-center '>
-              <button
-                type='button'
-                disabled={isPostMine || isAdminUserId(selectedPost.author.id)}
-                className='flex items-center gap-[10px] text-left'
-                onClick={() =>
-                  navigate(`/alumni/profile/${selectedPost.author.id}`, {
-                    state: {
-                      author: {
-                        name: selectedPost.author.name,
-                        major: selectedPost.author.major,
-                        studentId: selectedPost.author.studentId,
-                        profileImageUrl: selectedPost.author.profileImageUrl,
-                      },
-                    },
-                  })
-                }
-              >
-                <img
-                  src={selectedPost.author.profileImageUrl ?? DEFAULT_PROFILE_IMAGE}
-                  alt={`${selectedPost.author.name} 프로필`}
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = DEFAULT_PROFILE_IMAGE;
-                  }}
-                  className='h-[32px] w-[32px] rounded-full object-cover'
-                />
-                <div className='flex flex-col gap-[4px]'>
-                  <div className='text-[14px] font-semibold text-[var(--ColorBlack,#202023)]'>
-                    {selectedPost.author.name}
-                  </div>
-                  <div className='text-[12px] text-[var(--ColorGray3,#646464)]'>
-                    {selectedPost.author.major}
-                    {selectedPost.author.studentId
-                      ? ` ${selectedPost.author.studentId}학번`
-                      : ''}
-                  </div>
-                </div>
-              </button>
-              {!isPostMine && !isAdminUserId(selectedPost.author.id) ? (
+            {!userId ? (
+              <GuestPostAuthorRow
+                schoolInfo={isInfoPost && accessStatus === 'GRANTED' ? selectedPost.author : undefined}
+              />
+            ) : selectedPost.author.id !== 'unknown' ? (
+              <div className='flex justify-between gap-[12px] border-b border-[#ECECEC] pb-[15px] sm:flex-row sm:items-center '>
                 <button
                   type='button'
-                  className='inline-flex items-center justify-center rounded-[10px] border border-[var(--ColorMain,#00C56C)] px-[10px] py-[6px] text-[12px] font-normal text-[var(--ColorMain,#00C56C)]'
+                  disabled={isPostMine || isAdminUserId(selectedPost.author.id)}
+                  className='flex items-center gap-[10px] text-left'
                   onClick={() =>
-                    navigate(`/alumni/profile/${selectedPost.author.id}?coffeeChat=1`)
+                    navigate(`/alumni/profile/${selectedPost.author.id}`, {
+                      state: {
+                        author: {
+                          name: selectedPost.author.name,
+                          major: selectedPost.author.major,
+                          studentId: selectedPost.author.studentId,
+                          profileImageUrl: selectedPost.author.profileImageUrl,
+                        },
+                      },
+                    })
                   }
                 >
-                  커피챗 보내기
+                  <img
+                    src={selectedPost.author.profileImageUrl ?? DEFAULT_PROFILE_IMAGE}
+                    alt={`${selectedPost.author.name} 프로필`}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = DEFAULT_PROFILE_IMAGE;
+                    }}
+                    className='h-[32px] w-[32px] rounded-full object-cover'
+                  />
+                  <div className='flex flex-col gap-[4px]'>
+                    <div className='text-[14px] font-semibold text-[var(--ColorBlack,#202023)]'>
+                      {selectedPost.author.name}
+                    </div>
+                    <PostAuthorSchoolInfo {...selectedPost.author} />
+                  </div>
                 </button>
-              ) : null}
-            </div>
+                {!isPostMine && !isAdminUserId(selectedPost.author.id) ? (
+                  <button
+                    type='button'
+                    className='inline-flex items-center justify-center rounded-[10px] border border-[var(--ColorMain,#00C56C)] px-[10px] py-[6px] text-[12px] font-normal text-[var(--ColorMain,#00C56C)]'
+                    onClick={() =>
+                      navigate(`/alumni/profile/${selectedPost.author.id}?coffeeChat=1`)
+                    }
+                  >
+                    커피챗 보내기
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className='flex flex-col gap-[20px]'>
               {isLockedQuestion && accessStatus === 'NEED_PURCHASE' ? (
@@ -971,6 +1010,18 @@ const CommunityPostPage = () => {
                           .sort((a, b) => a.sortOrder - b.sortOrder)
                           .map((attachment, index) => {
                             const itemKey = `${selectedPost.id}-attachment-${index + 1}`;
+                            if (!userId) {
+                              return (
+                                <GuestPostAttachment
+                                  key={attachment.attachmentId}
+                                  postId={selectedPost.id}
+                                  attachmentId={attachment.attachmentId}
+                                  fileKey={attachment.fileKey}
+                                  onOpenImage={setSelectedImageUrl}
+                                  onError={(error) => showCommunityError(error, 'attachment')}
+                                />
+                              );
+                            }
                             if (attachment.fileKey.endsWith('.pdf')) {
                               return (
                                 <a
@@ -1017,40 +1068,59 @@ const CommunityPostPage = () => {
             </div>
           </section>
 
-          <section className='flex flex-col'>
-            <div className='px-[25px] pb-[15px] pt-[20px] text-[16px] font-semibold text-[var(--ColorBlack,#202023)]'>
-              댓글 ({commentCount})
-            </div>
-            {isLockedQuestion ? (
-              <div className='flex items-center justify-center px-[25px] py-[30px] text-m-14 text-[var(--ColorGray2,#A1A1A1)]'>
-                {accessStatus === 'LOGIN_REQUIRED'
-                  ? '로그인 후 댓글을 볼 수 있습니다'
-                  : '열람 권한 획득 후 댓글을 볼 수 있습니다'}
+          {userId ? (
+            <section className='flex flex-col'>
+              <div className='flex min-h-[56px] items-center px-[25px] text-[16px] font-semibold text-gray-900'>
+                댓글 ({commentCount})
               </div>
-            ) : commentAccessBlocked ? (
-              <div className='flex items-center justify-center px-[25px] py-[30px] text-m-14 text-[var(--ColorGray2,#A1A1A1)]'>
-                공개 상태가 아닌 게시글의 댓글은 볼 수 없습니다
-              </div>
-            ) : (
-              <div className='flex flex-col'>
-                {sortedComments.map((comment) => renderComment(comment))}
-                {hasNextComments ? (
-                  <button
-                    type='button'
-                    disabled={isLoadingComments}
-                    onClick={() => void loadComments(true)}
-                    className='mx-[25px] my-[15px] rounded-[10px] border border-[var(--ColorGray1,#ECECEC)] py-[10px] text-m-14 text-[var(--ColorGray3,#646464)] disabled:opacity-50'
-                  >
-                    {isLoadingComments ? '댓글을 불러오는 중...' : '댓글 더 보기'}
-                  </button>
-                ) : null}
-              </div>
-            )}
+              {isLockedQuestion ? (
+                <div className='flex items-center justify-center px-[25px] py-[30px] text-m-14 text-[var(--ColorGray2,#A1A1A1)]'>
+                  {accessStatus === 'LOGIN_REQUIRED'
+                    ? '로그인 후 댓글을 볼 수 있습니다'
+                    : '열람 권한 획득 후 댓글을 볼 수 있습니다'}
+                </div>
+              ) : commentAccessBlocked ? (
+                <div className='flex items-center justify-center px-[25px] py-[30px] text-m-14 text-[var(--ColorGray2,#A1A1A1)]'>
+                  공개 상태가 아닌 게시글의 댓글은 볼 수 없습니다
+                </div>
+              ) : (
+                <div className='flex flex-col'>
+                  {sortedComments.map((comment) => renderComment(comment))}
+                  {hasNextComments ? (
+                    <button
+                      type='button'
+                      disabled={isLoadingComments}
+                      onClick={() => void loadComments(true)}
+                      className='mx-[25px] my-[15px] rounded-[10px] border border-[var(--ColorGray1,#ECECEC)] py-[10px] text-m-14 text-[var(--ColorGray3,#646464)] disabled:opacity-50'
+                    >
+                      {isLoadingComments ? '댓글을 불러오는 중...' : '댓글 더 보기'}
+                    </button>
+                  ) : null}
+                </div>
+              )}
+
             </section>
+          ) : (
+            <section>
+              <h2 className='flex min-h-[56px] items-center px-[25px] text-sb-16-hn text-gray-900'>댓글</h2>
+              <GuestContentBlur className='min-h-[240px]' title='로그인 후 댓글을 볼 수 있어요' description=''>
+                <div className='flex flex-col gap-[20px] px-[25px] py-[15px]'>
+                  <div className='flex flex-col gap-[10px] border-b border-gray-150 pb-[20px]'>
+                    <span className='h-4 w-[75px] rounded bg-gray-150' />
+                    <span className='h-4 w-4/5 rounded bg-gray-150' />
+                  </div>
+                  <div className='flex flex-col gap-[10px]'>
+                    <span className='h-4 w-[75px] rounded bg-gray-150' />
+                    <span className='h-4 w-3/5 rounded bg-gray-150' />
+                  </div>
+                </div>
+              </GuestContentBlur>
+            </section>
+          )}
           </div>
-        </main>
+        </div>
       ) : null}
-      {selectedPost ? (
+      {userId ? (
         <BottomChat
           likeCount={likeCount}
           isLiked={isLiked}
@@ -1100,6 +1170,8 @@ const CommunityPostPage = () => {
         <PopUp
           isOpen={true}
           type={activePopUpConfig.type}
+          requestError={activePopUpConfig.requestError}
+          guidance={activePopUpConfig.guidance}
           title={activePopUpConfig.title}
           titleSecondary={activePopUpConfig.titleSecondary}
           content={activePopUpConfig.content}
@@ -1117,7 +1189,7 @@ const CommunityPostPage = () => {
         isFading={isToastFading}
         message={toastMessage}
       />
-    </HeaderLayout>
+    </Layout>
   );
 };
 

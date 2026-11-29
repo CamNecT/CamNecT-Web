@@ -61,11 +61,15 @@ export const TermsStep = ({ onNext }: TermsStepProps) => {
 
     return (
         <div className="absolute inset-0 bg-white px-[25px] flex flex-col overflow-hidden">
-            {/* 헤더 섹션 - 디자인 시안 pt-[116px] 반영 */}
-            <h1 className="pt-[86px] text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900 flex-none relative z-10">
-                <p>서비스 이용을 위해</p>
-                <p>약관에 동의해주세요</p>
-            </h1>
+            <header className="relative z-10 flex-none pt-[86px]">
+                <h1 className="text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900">
+                    <p>서비스 이용을 위해</p>
+                    <p>약관에 동의해주세요</p>
+                </h1>
+                <p className="mt-[12px] break-keep text-m-14 tracking-[-0.56px] text-gray-700">
+                    건국대 학생과 졸업생만 가입할 수 있어요
+                </p>
+            </header>
             
             {/* 유동적 간격 (디자인 시안의 대략적인 비율 mt-[222px] 반영), 최소 20px간격은 확보 */}
             <div className="flex-[222] min-h-[20px]"/>

@@ -1,3 +1,4 @@
+import { getServerErrorCode } from '../../utils/getServerErrorCode';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -8,9 +9,9 @@ import {
     sendCoffeeChatRequest,
     unfollowUser,
 } from '../../api/alumni';
-import { viewChatRoomList } from '../../api/chat';
 import BottomSheetIcon from '../../components/BottomSheetModal/Icon';
 import PopUp from '../../components/Pop-up';
+import { getRequestErrorKind, type RequestErrorPopupConfig } from '../../components/requestErrorPopup';
 import ReportModal from '../../components/report/ReportModal';
 import { HeaderLayout } from '../../layouts/HeaderLayout';
 import { MainHeader } from '../../layouts/headers/MainHeader';
@@ -26,13 +27,7 @@ import CoffeeChatModal from './components/CoffeeChatModal';
 import EducationSection from './components/EducationSection';
 import PortfolioSection from './components/PortfolioSection';
 import ProfileOverviewSection from './components/ProfileOverviewSection';
-
-const getErrorMessage = (error: unknown) => {
-  if (!(error instanceof AxiosError)) return '';
-  const data = error.response?.data;
-  if (!data || typeof data !== 'object' || !('message' in data)) return '';
-  return typeof data.message === 'string' ? data.message : '';
-};
+import { useAlumniChatRoom } from './hooks/useAlumniChatRoom';
 
 type AlumniProfilePageProps = {
   enableCoffeeChatModal?: boolean;
@@ -63,6 +58,7 @@ export const AlumniProfilePage = ({
     data: profileResponse,
     isLoading,
     isError,
+    isFetching,
     error: profileError,
   } = useQuery({
     queryKey: ['alumniProfile', profileUserId, loginUserIdValue],
@@ -89,12 +85,16 @@ export const AlumniProfilePage = ({
   }
 
   if (isError) {
+    const requestError = getRequestErrorKind(profileError);
+    if (!profileResponse && isFetching && requestError) return <PopUp isOpen type="loading" />;
     // 전역 offline에만 로컬 UI를 양보하고, 그 외 프로필 오류는 이 화면의 문맥으로 안내한다.
     if (shouldSkipLocalErrorUI(profileError, navigator.onLine)) return null;
 
     // 네트워크/서버 오류 시 안내 팝업.
     return (
       <PopUp
+        requestError={!profileResponse ? requestError : undefined}
+        showInquiryLink={Boolean(profileResponse) && profileError instanceof AxiosError && profileError.response?.status === 500}
         isOpen={true}
         type="confirm"
         title="일시적 오류"
@@ -133,13 +133,12 @@ const AlumniProfileContent = ({
   enableCoffeeChatModal,
   shouldOpenCoffeeChat,
 }: AlumniProfileContentProps) => {
-  const navigate = useNavigate();
   const loginUserId = useAuthStore((state) => state.user?.id);
   // 팔로우 상태 및 팔로워 수는 즉시 반영하기 위해 로컬 상태로 관리합니다.
   const [isFollowing, setIsFollowing] = useState(profile.isFollowing);
   const [followerCount, setFollowerCount] = useState(profile.followerCount);
   const [isFollowPending, setIsFollowPending] = useState(false);
-  const [popUpConfig, setPopUpConfig] = useState<{ title: string; content: string } | null>(null);
+  const [popUpConfig, setPopUpConfig] = useState<(RequestErrorPopupConfig & { title?: string; content?: string }) | null>(null);
   // 쿼리 파라미터에 따라 커피챗 모달을 초기 상태로 열 수 있습니다.
   const isAdminProfile = isAdminUserId(profile.userId);
   const canRequestCoffeeChat = !hasChat && !isAdminProfile && profile.privacy.openToCoffeeChat;
@@ -167,35 +166,7 @@ const AlumniProfileContent = ({
     },
   });
 
-  const chatRoomLookupPendingRef = useRef(false);
-  const chatRoomLookup = useMutation({
-    mutationFn: () => viewChatRoomList({ userId: Number(loginUserId), type: 'COFFEE_CHAT' }),
-  });
-
-  const handleOpenChatRoom = () => {
-    if (!hasChat || chatRoomLookupPendingRef.current) return;
-    if (!loginUserId) {
-      setPopUpConfig({ title: '로그인 필요', content: '채팅방은 로그인 후 이용할 수 있습니다.' });
-      return;
-    }
-    chatRoomLookupPendingRef.current = true;
-    // hasChat은 방 ID가 아니므로 상대방과의 활성 커피챗 방을 조회해 이동합니다.
-    // 팀 모집 방이나 종료된 방을 대신 선택하거나 새 커피챗 요청을 보내지 않습니다.
-    chatRoomLookup.mutate(undefined, {
-      onSuccess: (response) => {
-        const room = response.data.chatRoomList.find((item) =>
-          String(item.opponentId) === profile.userId && !item.closed && !item.opponentExited,
-        );
-        if (room) {
-          navigate(`/chat/${room.roomId}`);
-        } else {
-          setPopUpConfig({ title: '채팅방을 찾을 수 없어요', content: '채팅방이 종료되었거나 상태가 변경되었습니다. 프로필을 새로고침해 주세요.' });
-        }
-      },
-      onError: () => setPopUpConfig({ title: '채팅방을 불러오지 못했어요', content: '네트워크 상태를 확인한 뒤 다시 시도해 주세요.' }),
-      onSettled: () => { chatRoomLookupPendingRef.current = false; },
-    });
-  };
+  const { openChatRoom, pendingOpponentId } = useAlumniChatRoom(setPopUpConfig);
 
   // 본인 프로필 여부 (본인 프로필에서는 신고 옵션 자체를 노출하지 않음)
   const isMine = String(loginUserId ?? '') === String(profile.userId);
@@ -269,7 +240,8 @@ const AlumniProfileContent = ({
         await unfollowUser({ userId: loginUserIdValue, followingId });
       }
     } catch (error) {
-      console.error('Failed to update follow status:', error);
+      const requestError = getRequestErrorKind(error);
+      if (requestError && !shouldSkipLocalErrorUI(error, navigator.onLine)) setPopUpConfig({ requestError });
       setIsFollowing(prevFollow);
       setFollowerCount(prevCount);
     } finally {
@@ -293,17 +265,27 @@ const AlumniProfileContent = ({
     } catch (error) {
       if (shouldSkipLocalErrorUI(error, navigator.onLine)) return false;
 
+      const requestError = getRequestErrorKind(error);
+      if (requestError) {
+        setPopUpConfig({ requestError });
+        return false;
+      }
       const status = error instanceof AxiosError ? error.response?.status : undefined;
-      const errorMessage = getErrorMessage(error);
-      if (status === 400) {
+      const code = error instanceof AxiosError ? getServerErrorCode(error) : undefined;
+      if (status === 429 && code === '42952') {
+        setPopUpConfig({
+          title: '커피챗 요청 간격을 확인해 주세요',
+          content: '같은 동문에게는 24시간이 지난 뒤 다시 요청할 수 있어요.',
+        });
+      } else if (status === 400) {
         setPopUpConfig({
           title: '전송 실패',
           content: '상대방이 커피챗 요청을 받지 않는 상태입니다.',
         });
-      } else if (status === 409) {
+      } else if (status === 409 && (code === '48901' || code === '48902')) {
         setPopUpConfig({
           title: '전송 실패',
-          content: errorMessage.includes('활성화된 채팅방')
+          content: code === '48902'
             ? '이미 활성화된 채팅방이 존재합니다.'
             : '이미 대기 중인 커피챗 요청이 존재합니다.',
         });
@@ -363,8 +345,8 @@ const AlumniProfileContent = ({
           isFollowPending={isFollowPending}
           canRequestCoffeeChat={canRequestCoffeeChat}
           hasChat={hasChat}
-          isChatPending={chatRoomLookup.isPending}
-          onChatClick={handleOpenChatRoom}
+          isChatPending={pendingOpponentId === profile.userId}
+          onChatClick={() => openChatRoom(profile.userId)}
           onFollowToggle={handleFollowToggle}
           onCoffeeChatClick={() => {
             if (!enableCoffeeChatModal) return;
@@ -421,6 +403,7 @@ const AlumniProfileContent = ({
         <PopUp
           isOpen={true}
           type="confirm"
+          requestError={popUpConfig.requestError}
           title={popUpConfig.title}
           content={popUpConfig.content}
           onClick={() => setPopUpConfig(null)}
