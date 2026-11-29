@@ -12,17 +12,17 @@ import { FirstSplashPage } from './FirstSplashPage';
 const ONBOARDING_DATA = [
   {
     title: "동문과의 커피챗",
-    description: "동기부터 선배까지\n관심사로 연결된 동문들과 바로 시작하는 커피챗",
+    description: "관심사가 비슷한 동기 · 선후배와\n질문하고 경험을 나눠요",
     icon: graphic1,
   },
   {
     title: "대외활동 탐색",
-    description: "복잡한 검색은 그만\n대외활동 찾기와 팀 매칭까지 한 번에",
+    description: "관심 있는 공고를 찾고\n함께할 팀원도 만나보세요",
     icon: graphic2,
   },
   {
     title: "검증된 커뮤니티",
-    description: "인증된 동문 정보,\n확인부터 질문까지 간편하게",
+    description: "인증된 동문의 글을 읽고\n게시판에 질문을 남겨보세요",
     icon: graphic3,
   },
 ];
