@@ -57,6 +57,9 @@ export const ActivityWritePage = () => {
     queryKey: ['activityDetail', activityId],
     queryFn: () => getActivityDetail(userId!, activityId!),
     enabled: isEditMode && !!userId && !!activityId,
+    // 상세에서 넘어온 경우 캐시를 재사용 (불필요한 재조회 방지)
+    staleTime: 1000 * 60 * 5,
+    refetchOnWindowFocus: false,
   });
 
   const editPost = editDetailResponse?.data;

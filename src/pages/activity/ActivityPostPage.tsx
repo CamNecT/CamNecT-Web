@@ -64,6 +64,9 @@ const ActivityPostPage = () => {
     queryKey: userId === null ? ['activityDetail', activityId, 'guest'] : ['activityDetail', activityId],
     queryFn: () => getActivityDetail(userId, activityId!),
     enabled: !!activityId,
+    // 상세 조회(GET)마다 서버에서 조회수가 올라가기 때문에 창 포커스/재연결 시 자동 재조회 x
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const { data: tagData } = useQuery({
@@ -202,17 +205,16 @@ const ActivityPostContent = ({
     [commentItemsFromApi],
   );
 
-  // 상세 응답의 댓글 수를 작성/삭제 직후 바로 반영
-  // 상세를 다시 불러오면 조회수가 올라가므로 refetch 대신 캐시 값만 조정
-  const adjustDetailCommentCount = (delta: number) => {
+  // 상세를 다시 불러오면 조회수가 올라가므로, 댓글·북마크·모집 상태 변경은 refetch 대신 캐시 값만 수정
+  const updateDetailCache = (updater: (data: ActivityDetailResponse['data']) => ActivityDetailResponse['data']) => {
     queryClient.setQueryData<ActivityDetailResponse>(['activityDetail', activityId], (prev) =>
-      prev
-        ? {
-            ...prev,
-            data: { ...prev.data, commentCount: Math.max(0, prev.data.commentCount + delta) },
-          }
-        : prev,
+      prev ? { ...prev, data: updater(prev.data) } : prev,
     );
+  };
+
+  // 댓글 작성/삭제 직후 댓글 수 반영
+  const adjustDetailCommentCount = (delta: number) => {
+    updateDetailCache((data) => ({ ...data, commentCount: Math.max(0, data.commentCount + delta) }));
   };
 
   const {
@@ -291,7 +293,11 @@ const ActivityPostContent = ({
       setIsBookmarked((prev) => !prev); //낙관적 업데이트
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['activityDetail', activityId] });
+      updateDetailCache((data) => ({
+        ...data,
+        isBookmarked: !data.isBookmarked,
+        bookmarkCount: Math.max(0, data.bookmarkCount + (data.isBookmarked ? -1 : 1)),
+      }));
     },
   });
 
@@ -309,7 +315,7 @@ const ActivityPostContent = ({
     mutationFn: () => closeActivity(userId!, activityId),
     onSuccess: () => {
       setStatus('CLOSED');
-      queryClient.invalidateQueries({ queryKey: ['activityDetail', activityId] });
+      updateDetailCache((data) => ({ ...data, activity: { ...data.activity, status: 'CLOSED' } }));
       queryClient.invalidateQueries({ queryKey: ['activityList'] });
     },
   });
@@ -432,20 +438,20 @@ const ActivityPostContent = ({
         <div className='text-[24px] font-bold leading-[130%] text-black'>
           {selectedPost.title}
         </div>
-        <div className='flex flex-wrap items-center gap-[10px] text-[12px] text-[var(--ColorGray3,#646464)]'>
-          <div className='flex items-center gap-[3px]'>
-            <Icon name='visible' className='h-[12px] w-[12px] text-[var(--ColorGray3,#646464)]' />
+        <div className='flex flex-wrap items-center gap-[5px] text-[12px] text-gray-750'>
+          <div className='flex items-center gap-[2px]'>
+            <Icon name='visible' className='h-[15px] w-[15px] text-gray-750' />
             <span>{selectedPost.viewCount}</span>
           </div>
-          <div className='flex items-center gap-[3px]'>
-            <Icon name='bookmark_stroke' className='h-[12px] w-[12px] text-[var(--ColorGray3,#646464)]' />
+          <div className='flex items-center gap-[2px]'>
+            <Icon name='bookmark_stroke' className='h-[15px] w-[15px] text-gray-750' />
             <span>{selectedPost.saveCount}</span>
           </div>
-          <div className='flex items-center gap-[3px]'>
-            <Icon name='comment' className='h-[12px] w-[12px] text-gray-750' />
+          <div className='flex items-center gap-[2px]'>
+            <Icon name='comment' className='h-[13px] w-[13px] text-gray-750' />
             <span>{selectedPost.commentCount}</span>
           </div>
-          <span className='text-gray-650'>
+          <span className='text-gray-650 pl-[5px]'>
             {formatPostDisplayDate(selectedPost.createdAt)}
           </span>
         </div>
