@@ -37,11 +37,12 @@ const mapCommentAuthorFromApi = (comment: CommunityPostCommentResponse) => {
 };
 
 const mapAuthorFromApi = (post: CommunityPostItem | CommunityPostDetailResponse) => {
-  if (!post.author) return buildAuthor();
+  const fallback = buildAuthor();
+  if (!post.author) return fallback;
   return {
-    id: String(post.author.userId),
-    name: post.author.name,
-    major: post.author.majorName,
+    id: post.author.userId == null ? fallback.id : String(post.author.userId),
+    name: post.author.name ?? fallback.name,
+    major: post.author.majorName ?? fallback.major,
     studentId: sliceStudentNo(post.author.studentNo),
     yearLevel: post.author.yearLevel,
     profileImageUrl: post.author.profileImageUrl,

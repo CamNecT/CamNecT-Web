@@ -1,3 +1,5 @@
+import { CATCHPHRASE } from '../../constants/catchphrase';
+
 const Logo = () => {
     return (
         <svg width="306" height="67" viewBox="0 0 306 67" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-primary">
@@ -18,7 +20,9 @@ export const LastSplashPage = () => {
     return (
         <div className="flex flex-col items-center justify-center h-[100dvh] bg-white gap-[15.6px]">
             <Logo />
-            <p className="text-center text-primary   text-m-16 tracking-[-0.4px] mt-[12px]">검증된 캠퍼스 동문 네트워킹 플랫폼</p>
+            <p className="text-center text-primary   text-m-16 tracking-[-0.4px] mt-[12px]">
+                {CATCHPHRASE}
+            </p>
         </div>
     );
 }
