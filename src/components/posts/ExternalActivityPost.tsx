@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom';
 import type { ActivityPost } from '../../types/activityPage/activityPageTypes';
 import { formatOnlyDate, getDDay } from '../../utils/formatDate';
 import replaceImg from "../../assets/image/replaceImg.png"
@@ -11,17 +10,17 @@ type ExternalActivityPostProps = {
 };
 
 const ExternalActivityPost = ({ post }: ExternalActivityPostProps) => {
-  const navigate = useNavigate();
   const thumbnailUrl = post.thumbnailUrl ?? post.postImages?.[0];
   const isJobPost = post.tab === 'job';
   const dDay = post.deadline ? getDDay(post.deadline) : null;
 
+  // 목록 카드에 상세 주소(href)를 남겨 검색엔진이 글을 찾을 수 있게 함
   return (
     <PressableMotion
-      as='button'
+      as='link'
       intensity='soft'
       className='flex flex-col gap-[10px] px-[25px] py-[20px] border-b border-gray-150 text-left w-full'
-      onClick={() => navigate(`/activity/external/${post.id}`)}
+      to={`/activity/external/${post.id}`}
     >
       {/* Tags */}
       <div className='flex flex-wrap gap-[5px]'>

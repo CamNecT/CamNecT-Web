@@ -121,6 +121,7 @@ export const router = createBrowserRouter([
                         // 정보글과 질문글이 같은 URL을 사용하며, 상세 열람 권한은 서버가 판단한다.
                         path: "post/:postId",
                         element: <CommunityPostPage />,
+                        handle: { managesPageMetadata: true },
                     },
                     {
                         element: <AuthGuard />,
@@ -154,6 +155,7 @@ export const router = createBrowserRouter([
                         // 대외활동과 취업정보 공고가 공유하는 상세 경로다.
                         path: "external/:postId",
                         element: <ExternalActivityPostPage />,
+                        handle: { managesPageMetadata: true },
                     },
                     {
                         element: <AuthGuard />,
