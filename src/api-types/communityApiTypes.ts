@@ -18,6 +18,15 @@ export type CommunityAuthor = {
   yearLevel: number;
 };
 
+type CommunityPostDetailAuthor = {
+  userId: number | null;
+  name: string | null;
+  profileImageUrl: string | null;
+  studentNo?: string | null;
+  majorName?: string | null;
+  yearLevel?: number;
+};
+
 export type CommunityPostItem = {
   postId: number;
   boardCode: "INFO" | "QUESTION";
@@ -172,7 +181,7 @@ export type CommunityPostDetailResponse = {
     height: number;
     fileSize: number;
   }[];
-  author: CommunityAuthor | null;
+  author: CommunityPostDetailAuthor | null;
   viewCount: number;
   commentCount?: number;
   bookmarkCount: number;
