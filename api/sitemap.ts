@@ -1,5 +1,5 @@
-import type { ActivityListData } from '../src/api-types/activityApiTypes';
-import type { ApiResponse, CommunityPostItem, CursorPage } from '../src/api-types/communityApiTypes';
+import type { ActivityListData } from '../src/api-types/activityApiTypes.js';
+import type { ApiResponse, CommunityPostItem, CursorPage } from '../src/api-types/communityApiTypes.js';
 
 // /sitemap.xml 요청 -> vercel.json에서 /api/sitemap으로 연결 (Vercel 서버에서 실행)
 const SITE_URL = 'https://camnect.site';
