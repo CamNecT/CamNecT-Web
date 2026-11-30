@@ -9,7 +9,6 @@ import type { ActivityPostTab } from '../../../types/activityPage/activityPageTy
 import { useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../../store/useAuthStore';
-import GuestLoginModal from '../../../components/guest/GuestLoginModal';
 import { getActivityList, getTags } from '../../../api/activityApi';
 import { mapListItemToActivityPost, sortKeyToApiSortType, tabToCategory,mapApiTagCategoryToUiTagCategory } from '../utils/activityMapper';
 import PopUp from '../../../components/Pop-up';
@@ -51,7 +50,6 @@ const ActivityListTab = ({
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   // 비회원은 userId 없이 공개 목록 조회
   const userId = isAuthenticated && authUser?.id ? parseInt(authUser.id) : undefined;
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -295,11 +293,7 @@ const ActivityListTab = ({
 
       {isAdmin
       ? (isExternalTab ? <WriteButton onClick={() => navigate(writePath)}/> : null)
-      : (!isExternalTab
-          ? <WriteButton onClick={isAuthenticated ? undefined : () => setIsLoginModalOpen(true)} />
-          : null)}
-
-      <GuestLoginModal isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} />
+      : (!isExternalTab ? <WriteButton /> : null)}
 
     </div>
   );
