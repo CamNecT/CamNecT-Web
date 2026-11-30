@@ -379,8 +379,8 @@ const CommunityPostPage = () => {
 
   const communityErrorPopUpConfig: PopUpConfig | null = errorPopup
     ? {
-        type: 'error',
         ...errorPopup,
+        type: errorPopup.type ?? 'error',
         onClick: () => {
           closeCommunityError();
           // 상세 조회 자체가 실패한 경우 빈 상세 화면에 남지 않고 이전 진입 화면으로 복귀한다.

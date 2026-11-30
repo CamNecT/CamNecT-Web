@@ -790,7 +790,7 @@ const ActivityPostContent = ({
 
       <PopUp
         isOpen={Boolean(errorPopup)}
-        type='error'
+        type={errorPopup?.type ?? 'error'}
         title={errorPopup?.title ?? ''}
         content={errorPopup?.content ?? ''}
         rightButtonText='확인'

@@ -74,8 +74,9 @@ export const COMMUNITY_ERROR_CODES = {
 // 서버 메시지를 그대로 노출하지 않고 사용자가 다음 행동을 판단할 수 있는 문장만 관리한다.
 export const COMMUNITY_ERROR_POPUP_MESSAGES = {
   commentCreateCooldown: {
+    type: 'confirm',
     title: '잠시 후 다시 작성해 주세요',
-    content: '댓글 작성은 30초에 한 번씩 가능합니다.',
+    content: '댓글은 30초에 한 번만 작성할 수 있어요.',
   },
   authenticationRequired: {
     title: '로그인이 필요합니다',

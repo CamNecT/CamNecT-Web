@@ -185,7 +185,7 @@ const SHARED_CODE_POPUP_MESSAGES: Partial<
 const ACTION_CODE_POPUP_MESSAGES: Partial<
   Record<
     CommunityErrorAction,
-    Partial<Record<string, CommunityErrorPopupConfig>>
+    Partial<Record<string, CommunityActionPopupConfig>>
   >
 > = {
   postUpdate: {
@@ -213,6 +213,8 @@ const ACTION_CODE_POPUP_MESSAGES: Partial<
   },
 };
 
+type CommunityActionPopupConfig = CommunityErrorPopupConfig & { type?: 'confirm' };
+
 type GetCommunityErrorPopupConfigParams = {
   action: CommunityErrorAction;
   status?: number;
@@ -220,18 +222,13 @@ type GetCommunityErrorPopupConfigParams = {
   isNetworkError?: boolean;
 };
 
-// 동일한 HTTP 상태라도 수행하던 작업에 따라 안내가 달라야 하므로
-// 도메인 코드 안내를 우선하고 나머지는 작업별 문구로 처리한다.
-export const getCommunityErrorPopupConfig = ({
+const getFallbackCommunityErrorPopupConfig = ({
   action,
   status,
   errorCode,
   isNetworkError = false,
 }: GetCommunityErrorPopupConfigParams): CommunityErrorPopupConfig => {
   if (errorCode) {
-    const actionMessage = ACTION_CODE_POPUP_MESSAGES[action]?.[errorCode];
-    if (actionMessage) return actionMessage;
-
     const sharedMessage = SHARED_CODE_POPUP_MESSAGES[errorCode];
     if (sharedMessage) return sharedMessage;
   }
@@ -253,4 +250,12 @@ export const getCommunityErrorPopupConfig = ({
   }
 
   return fallback;
+};
+
+export const getCommunityErrorPopupConfig = (
+  params: GetCommunityErrorPopupConfigParams,
+): CommunityActionPopupConfig => {
+  const { action, errorCode } = params;
+  const actionMessage = errorCode ? ACTION_CODE_POPUP_MESSAGES[action]?.[errorCode] : undefined;
+  return actionMessage ?? getFallbackCommunityErrorPopupConfig(params);
 };
