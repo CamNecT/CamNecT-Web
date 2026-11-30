@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import Icon from '../../components/Icon';
 import Toast from '../../components/Toast';
 import { useToast } from '../../hooks/useToast';
 import { HeaderLayout } from '../../layouts/HeaderLayout';
@@ -40,7 +41,23 @@ export const ShopPage = () => {
 
   return (
     <HeaderLayout
-      headerSlot={<MainHeader title='기프티콘 샵' className='border-b border-gray-150' leftAction={{ onClick: () => navigate('/home') }} />}
+      headerSlot={
+        <MainHeader
+          title='기프티콘 샵'
+          className='border-b border-gray-150'
+          leftAction={{ onClick: () => navigate('/home') }}
+          rightElement={
+            <Link
+              to='/shop/policy'
+              state={{ from: '/shop' }}
+              aria-label='포인트 운영 정책'
+              className='-mr-[10px] grid size-[44px] place-items-center rounded-[5px] text-gray-900'
+            >
+              <Icon name='info_circle' size={24} className='text-gray-900' />
+            </Link>
+          }
+        />
+      }
     >
       <section className='flex flex-col gap-[31px] px-[25px] py-[25px]'>
         <ShopPointBalance point={gifticonList ? point : undefined} />
