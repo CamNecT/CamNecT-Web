@@ -161,6 +161,8 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
         onNext();
     };
 
+    const isEmailLocked = emailRequestMutation.isPending || emailSent || emailVerifyMutation.isPending || isEmailVerificated;
+
     return (
         // handleSubmit(onSubmit) : 문지기(검증) + 통과 후 실행 로직을 하나로 연결
         <form onSubmit={handleSubmit(onSubmit)}>
@@ -177,7 +179,9 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
                         label='이메일 인증'
                         placeholder='이메일을 입력해 주세요'
                         {...register("email")} // name, onChange, onBlur, ref를 한 번에 input에 연결
-                        readOnly={emailRequestMutation.isPending || emailSent || emailVerifyMutation.isPending || isEmailVerificated}
+                        readOnly={isEmailLocked}
+                        tabIndex={isEmailLocked ? -1 : undefined}
+                        inputClassName="read-only:bg-gray-50 read-only:text-gray-750 read-only:focus:border-gray-150 read-only:pointer-events-none read-only:caret-transparent"
                         error={errors.email?.message} // zod 검증 실패 시 에러 문자열, 통과 시 undefined
                         successMessage={emailSent ? "메일이 전송되었습니다. 메일함을 확인해 주세요!" : ""}
                         action={
