@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '../../../store/useAuthStore';
 import Icon from '../../../components/Icon';
 import PressableMotion from '../../../components/PressableMotion';
 
@@ -9,6 +10,10 @@ type WriteButtonProps = {
 
 const WriteButton = ({ onClick, hasBottomNav = true }: WriteButtonProps) => {
   const navigate = useNavigate();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+
+  // 비회원에게는 글쓰기 버튼을 표시하지 않음
+  if (!isAuthenticated) return null;
 
   const handleClick = () => {
     if (onClick) {
