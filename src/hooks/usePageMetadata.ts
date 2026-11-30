@@ -7,7 +7,7 @@ export type PageMetadata = {
 };
 
 export const defaultPageMetadata = {
-  title: `CamNect(캠넥트) | ${CATCHPHRASE}`,
+  title: `캠넥트(CamNect) | ${CATCHPHRASE}`,
   description: '캠넥트(CamNect)는 건국대 학생과 동문을 위한 실명 기반 커뮤니티입니다. 정보글·대외활동·취업정보를 확인하고, 커피챗으로 동문과 교류할 수 있습니다.',
 };
 

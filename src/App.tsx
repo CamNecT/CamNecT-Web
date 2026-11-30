@@ -9,6 +9,14 @@ import { useSocketInitializer } from './hooks/useSocketInitializer';
 import { useAuthStore } from './store/useAuthStore';
 import './styles/global.css';
 
+const siteNameStructuredData = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: '캠넥트',
+  alternateName: 'CamNect',
+  url: 'https://camnect.site/',
+});
+
 const externalActivityMetadata = {
   title: '대외활동 | CamNect',
   description: '건국대 학생과 동문을 위한 대외활동과 공모전 공고를 확인하세요.',
@@ -113,6 +121,9 @@ function App() {
   return (
     // 전역 레이아웃 적용 (반응형)
     <div className="w-full max-w-[var(--app-mobile-max-width)] mx-auto min-h-[100dvh] bg-white relative shadow-lg">
+      {pathname === '/' && (
+        <script type="application/ld+json">{siteNameStructuredData}</script>
+      )}
       <ScrollToTop/>
       <Outlet/>
       <GlobalOfflineBanner />
