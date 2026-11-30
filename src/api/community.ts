@@ -33,6 +33,8 @@ import type {
   CommunityUploadPresignRequest,
   CommunityUploadPresignResponse,
   CommunityCommentCursorPage,
+  CommunityTagSuggestion,
+  CommunityTagSuggestionBody,
 } from "../api-types/communityApiTypes";
 
 const DEFAULT_TAB = "ALL";
@@ -91,6 +93,19 @@ export const createCommunityPost = async (data: {
     "/api/community/posts",
     data.body,
     { params: data.params },
+  );
+
+  return response.data;
+};
+
+export const getCommunityTagSuggestions = async (
+  body: CommunityTagSuggestionBody,
+  signal: AbortSignal,
+) => {
+  const response = await axiosInstance.post<ApiResponse<CommunityTagSuggestion[]>>(
+    "/api/community/posts/tag-suggestions",
+    body,
+    { signal },
   );
 
   return response.data;

@@ -6,7 +6,13 @@ import type {
     CommunityUploadPresignItemResponse,
     UpdateCommunityPostBody,
 } from '../../api-types/communityApiTypes';
-import { createCommunityPost, getCommunityPostDetail, postCommunityUploadPresign, updateCommunityPost } from '../../api/community';
+import {
+    createCommunityPost,
+    getCommunityPostDetail,
+    getCommunityTagSuggestions,
+    postCommunityUploadPresign,
+    updateCommunityPost,
+} from '../../api/community';
 import BoardTypeToggle from '../../components/BoardTypeToggle';
 import BottomSheetModal from '../../components/BottomSheetModal/BottomSheetModal';
 import FilterHeader from '../../components/FilterHeader';
@@ -78,7 +84,7 @@ export const WritePage = () => {
     const location = useLocation();
     const { postId } = useParams();
     const isEditMode = Boolean(postId);
-    const { filterCategories, filterTags, mapTagNamesToIds, mapTagIdsToNames } = useTagList();
+    const { filterCategories, filterTags, mapTagNamesToIds, mapTagIdToName, mapTagIdsToNames } = useTagList();
 
     const [editPost, setEditPost] = useState<CommunityPostDetail | null>(null);
     const [hasEditLoadError, setHasEditLoadError] = useState(false);
@@ -139,6 +145,23 @@ export const WritePage = () => {
         editPost?.categories ?? [],
     );
     const [isFilterOpen, setIsFilterOpen] = useState(false);
+    const hasTagSuggestionText = Boolean(title.trim() || content.trim());
+
+    const requestTagSuggestions = async (signal: AbortSignal) => {
+        if (!boardType) return [];
+
+        const { data } = await getCommunityTagSuggestions({
+            boardCode: boardType === '질문' ? 'QUESTION' : 'INFO',
+            title: title.trim() ? title : '',
+            content: content.trim() ? content : '',
+        }, signal);
+
+        // 게시할 때도 같은 태그 ID로 변환되는 항목만 기존 태그 선택 목록에 반영한다.
+        return data.flatMap(({ id }) => {
+            const name = mapTagIdToName(id);
+            return name && mapTagNamesToIds([name])[0] === id ? [name] : [];
+        });
+    };
 
     const openBoardSelector = () => {
         setDraftBoardType(boardType);
@@ -1075,6 +1098,13 @@ export const WritePage = () => {
                 }}
                 categories={filterCategories}
                 allTags={filterTags}
+                recommendation={isEditMode ? undefined : {
+                    enabled: Boolean(boardType) && hasTagSuggestionText,
+                    disabledMessage: !boardType && hasTagSuggestionText
+                        ? '추천 태그를 받으려면 게시판을 먼저 선택해 주세요.'
+                        : undefined,
+                    request: requestTagSuggestions,
+                }}
             />
         </EmptyLayout>
     );

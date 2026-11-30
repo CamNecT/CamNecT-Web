@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import BottomSheetModal from './BottomSheetModal/BottomSheetModal';
+import Button from './Button';
 import Icon from './Icon';
 
 type TagItem = {
@@ -25,6 +26,8 @@ type TagSelectionGroup = {
   maxSelected: number;
 };
 
+const TAG_RECOMMENDATION_TIMEOUT_MS = 8_000;
+
 type TagsFilterModalProps = {
   isOpen: boolean;
   tags: string[];
@@ -37,6 +40,11 @@ type TagsFilterModalProps = {
   selectionGroups?: TagSelectionGroup[];
   selectionGuide?: string;
   title?: string;
+  recommendation?: {
+    enabled: boolean;
+    disabledMessage?: string;
+    request: (signal: AbortSignal) => Promise<string[]>;
+  };
 };
 
 const TagsFilterModal = ({
@@ -50,6 +58,7 @@ const TagsFilterModal = ({
   maxSelected = 5,
   selectionGroups = [],
   selectionGuide,
+  recommendation,
 }: TagsFilterModalProps) => {
   const onCloseRef = useRef<() => void>(() => onClose);
   const handleBottomSheetClose = () => onCloseRef.current();
@@ -58,7 +67,7 @@ const TagsFilterModal = ({
     <BottomSheetModal
       isOpen={isOpen}
       onClose={handleBottomSheetClose}
-      height='86dvh'
+      height={recommendation ? 'min(640px, 86dvh)' : '86dvh'}
     >
       <TagsFilterModalContent
         tags={tags}
@@ -70,6 +79,7 @@ const TagsFilterModal = ({
         maxSelected={maxSelected}
         selectionGroups={selectionGroups}
         selectionGuide={selectionGuide}
+        recommendation={recommendation}
         onCloseRef={onCloseRef}
       />
     </BottomSheetModal>
@@ -89,11 +99,15 @@ const TagsFilterModalContent = ({
   maxSelected = 5,
   selectionGroups = [],
   selectionGuide,
+  recommendation,
   onCloseRef,
 }: TagsFilterModalContentProps) => {
   const [selectedTags, setSelectedTags] = useState<string[]>(tags);
   const [searchQuery, setSearchQuery] = useState('');
   const selectedTagsRef = useRef<string[]>(selectedTags);
+  const [isRecommending, setIsRecommending] = useState(false);
+  const [recommendationMessage, setRecommendationMessage] = useState('');
+  const pendingRecommendationRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     selectedTagsRef.current = selectedTags;
@@ -101,12 +115,62 @@ const TagsFilterModalContent = ({
 
   useEffect(() => {
     onCloseRef.current = () => {
+      if (pendingRecommendationRef.current) {
+        pendingRecommendationRef.current.abort();
+        pendingRecommendationRef.current = null;
+        setIsRecommending(false);
+      }
       onSave(selectedTagsRef.current);
       onClose();
     };
   }, [onClose, onSave, onCloseRef]);
 
+  useEffect(() => () => pendingRecommendationRef.current?.abort(), []);
+
+  const recommendTags = async () => {
+    if (!recommendation?.enabled || selectedTagsRef.current.length || pendingRecommendationRef.current) return;
+
+    const controller = new AbortController();
+    pendingRecommendationRef.current = controller;
+    setRecommendationMessage('');
+    setIsRecommending(true);
+
+    // 인증 갱신을 기다리는 경우에도 제한 시간이 지나면 수동 선택을 바로 다시 열어준다.
+    const timeoutId = window.setTimeout(() => {
+      if (pendingRecommendationRef.current !== controller) return;
+      pendingRecommendationRef.current = null;
+      controller.abort();
+      setRecommendationMessage('추천 응답이 지연되고 있어요. 태그를 직접 선택해 주세요.');
+      setIsRecommending(false);
+    }, TAG_RECOMMENDATION_TIMEOUT_MS);
+    controller.signal.addEventListener('abort', () => window.clearTimeout(timeoutId), { once: true });
+
+    try {
+      const suggestions = await recommendation.request(controller.signal);
+      if (controller.signal.aborted) return;
+
+      const nextTags = [...new Set(suggestions)].slice(0, maxSelected);
+      if (nextTags.length === 0) {
+        setRecommendationMessage('추천할 태그를 찾지 못했어요. 태그를 직접 선택해 주세요.');
+        return;
+      }
+      selectedTagsRef.current = nextTags;
+      setSelectedTags(nextTags);
+    } catch {
+      if (!controller.signal.aborted) {
+        setRecommendationMessage('추천 태그를 불러오지 못했어요. 태그를 직접 선택해 주세요.');
+      }
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (!controller.signal.aborted) {
+        pendingRecommendationRef.current = null;
+        setIsRecommending(false);
+      }
+    }
+  };
+
   const toggleTag = (tagName: string) => {
+    if (pendingRecommendationRef.current) return;
     if (selectedTags.includes(tagName)) {
       setSelectedTags(selectedTags.filter((tag) => tag !== tagName));
       return;
@@ -138,6 +202,7 @@ const TagsFilterModalContent = ({
   };
 
   const canSelectTag = (tagName: string) => {
+    if (isRecommending) return false;
     if (selectedTags.includes(tagName)) return true;
 
     const selectionGroup = selectionGroups.find((group) =>
@@ -199,9 +264,11 @@ const TagsFilterModalContent = ({
     <div className='flex h-full w-full min-h-0 flex-col overflow-hidden'>
 
 
-        <section className='flex w-full flex-col gap-[13px] border-b border-gray-150 px-[25px] pb-[20px] pt-[30px]'>
+        <section className={`flex w-full flex-col border-b border-gray-150 px-[25px] pb-[20px] pt-[30px] ${recommendation ? 'gap-[16px]' : 'gap-[13px]'}`}>
           <div className='flex items-center gap-[5px]'>
-            <span className='text-sb-16-hn text-gray-900'>태그 선택</span>
+            <span className={`${recommendation ? 'text-sb-18' : 'text-sb-16-hn'} text-gray-900`}>
+              {recommendation ? '태그' : '태그 선택'}
+            </span>
             <span className='text-r-12-hn text-gray-750'>
               ({selectionGuide ?? `최대 ${maxSelected}개`})
             </span>
@@ -211,10 +278,13 @@ const TagsFilterModalContent = ({
               selectedTags.map((tag) => (
                 <button
                   key={tag}
+                  type='button'
+                  aria-label={recommendation ? `${tag} 태그 해제` : undefined}
+                  onClick={recommendation ? () => removeSelectedTag(tag) : undefined}
                   className='flex h-[30px] items-center justify-center gap-[3px] rounded-[5px] border border-primary bg-green-50 px-[15px] py-[5px] text-m-14-hn text-primary'
                 >
                   {tag}
-                  <Icon name='x' size={16} color='#00A14B' onClick={() => removeSelectedTag(tag)} />
+                  <Icon name='x' size={16} color={recommendation ? 'var(--color-primary)' : '#00A14B'} onClick={recommendation ? undefined : () => removeSelectedTag(tag)} />
                 </button>
               ))}
           </div>
@@ -313,6 +383,23 @@ const TagsFilterModalContent = ({
               </div>
           </section>
         </section>
+        {recommendation && (
+          <footer className='flex shrink-0 flex-col items-center gap-[6px] bg-white px-[25px] pb-[min(50px,6dvh)] pt-[10px]'>
+            <p role='status' className='w-full text-center text-r-12-hn text-gray-750 empty:hidden'>
+              {isRecommending
+                ? '추천 태그를 불러오는 중이에요.'
+                : recommendationMessage || recommendation.disabledMessage}
+            </p>
+            <Button
+              type='button'
+              label='추천 태그로 선택하기'
+              className='max-w-none rounded-[27px]'
+              disabled={!recommendation.enabled || selectedTags.length > 0}
+              loading={isRecommending}
+              onClick={recommendTags}
+            />
+          </footer>
+        )}
     </div>
   );
 };
