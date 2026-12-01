@@ -45,7 +45,7 @@ export const PushNotificationSettingsPage = () => {
     const { key } = useLocation();
     const { preferencesQuery, savePreferences, isSavingPreferences } = usePushNotificationPreferences();
     const device = useContext(PushDeviceContext);
-    const deviceStatus = device?.status ?? 'checking';
+    const deviceStatus = device?.status ?? 'checking'; // App에서 공유받은 현재 기기 상태 (확인 전에는 확인 중)
     const pushEnabled = preferencesQuery.data?.pushEnabled; // 서버가 마지막으로 확인한 계정 전체 설정
     const isSavingRef = useRef(false); // 스위치가 비활성화되기 전에 들어온 연속 클릭 방지
 
@@ -56,6 +56,7 @@ export const PushNotificationSettingsPage = () => {
         openToast();
     }, [openToast]);
 
+    // 기기 연결에 실패하면 경고 톤 하단 알림으로 재시도 안내
     useEffect(() => {
         if (deviceStatus === 'registration-failed') {
             showToast('기기 연결에 실패했습니다. 다시 시도해 주세요.', 'warning');
@@ -97,6 +98,7 @@ export const PushNotificationSettingsPage = () => {
     const deviceDescription = device?.status === 'unsupported'
         ? unsupportedDescriptions[device.unsupportedReason]
         : supportedDescription;
+    // 상태별로 보여줄 메뉴 줄(허용하기·연결 다시 시도·알림 켜는 방법)과 경고 아이콘 여부
     const canConnectDevice = deviceStatus === 'off' || deviceStatus === 'registration-failed';
     const showNotificationGuide = deviceStatus === 'off' || deviceStatus === 'blocked' || deviceStatus === 'connected';
     const hasDeviceWarning = deviceStatus === 'blocked' || deviceStatus === 'registration-failed';

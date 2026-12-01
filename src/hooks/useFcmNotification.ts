@@ -23,6 +23,7 @@ type PushDeviceContextValue = (
     allowNotifications: () => Promise<boolean>;
 };
 
+// App에서 한 번 만든 현재 기기 푸시 상태를 환경설정·홈 화면에서 같이 사용
 export const PushDeviceContext = createContext<PushDeviceContextValue | null>(null);
 
 const getInactiveStatus = (permission: Exclude<BrowserPushPermission, 'granted'>) => {
@@ -35,12 +36,13 @@ const getInactiveStatus = (permission: Exclude<BrowserPushPermission, 'granted'>
 export const useFcmNotification = (isReady: boolean): PushDeviceContextValue => {
     const user = useAuthStore((state) => state.isAuthenticated ? state.user : null);
     const queryClient = useQueryClient();
-    const [device, setDevice] = useState<{ user: AuthUser; status: PushDeviceStatus } | null>(null);
+    const [device, setDevice] = useState<{ user: AuthUser; status: PushDeviceStatus } | null>(null); // 상태를 계정과 함께 저장 (계정이 바뀌면 이전 계정 상태를 쓰지 않기 위함)
     const allowForSession = useRef<(() => Promise<boolean>) | null>(null); // 버튼 클릭을 현재 세션의 권한 요청에 연결
 
     useEffect(() => {
         if (!isReady || !user?.id) return;
 
+        // 로그아웃·계정 전환 시 진행 중인 등록 요청을 끊고, 늦게 온 응답이 새 계정 상태를 덮지 않도록 확인
         const controller = new AbortController();
         const { signal } = controller;
         const isCurrentSession = () => !signal.aborted && useAuthStore.getState().user === user;
@@ -136,6 +138,7 @@ export const useFcmNotification = (isReady: boolean): PushDeviceContextValue => 
         window.addEventListener('focus', syncOnReturn);
         document.addEventListener('visibilitychange', syncOnReturn);
 
+        // 4. FCM 미지원이면 미지원 상태로 전환, 지원하면 앱을 보고 있을 때 온 푸시로 알림함·안 읽은 개수 갱신
         void getFirebaseMessaging().then((messaging) => {
             if (!isCurrentSession()) return;
             if (!messaging) {
@@ -162,7 +165,7 @@ export const useFcmNotification = (isReady: boolean): PushDeviceContextValue => 
     }, [isReady, queryClient, user]);
 
     const allowNotifications = useCallback(async () => allowForSession.current?.() ?? false, []);
-    const currentStatus = device && device.user === user ? device.status : 'checking';
+    const currentStatus = device && device.user === user ? device.status : 'checking'; // 계정 전환 직후 이전 계정 상태가 보이지 않도록 확인 중으로 표시
 
     // 화면에서는 미지원 상태와 원인을 함께 읽어서 원인별 문구 표시
     switch (currentStatus) {
