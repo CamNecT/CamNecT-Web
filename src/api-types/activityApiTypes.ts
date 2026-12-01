@@ -274,6 +274,8 @@ export interface ActivityCommentListResponse {
     nextCursorId: number | null;
     hasNext: boolean;
     replyPages: ActivityCommentReplyPage[];
+    // 모든 페이지의 게시 상태 댓글 + 대댓글 수 (삭제/숨김 제외, 상세 commentCount와 같은 기준)
+    totalCommentCount: number;
   };
 }
 
