@@ -67,7 +67,7 @@ const TagsFilterModal = ({
     <BottomSheetModal
       isOpen={isOpen}
       onClose={handleBottomSheetClose}
-      height={recommendation ? 'min(640px, 86dvh)' : '86dvh'}
+      height='min(640px, 86dvh)'
     >
       <TagsFilterModalContent
         tags={tags}
@@ -194,6 +194,7 @@ const TagsFilterModalContent = ({
       }
     }
     if (selectedTags.length >= maxSelected) return;
+    setRecommendationMessage('');
     setSelectedTags([tagName, ...selectedTags]);
   };
 
@@ -264,27 +265,25 @@ const TagsFilterModalContent = ({
     <div className='flex h-full w-full min-h-0 flex-col overflow-hidden'>
 
 
-        <section className={`flex w-full flex-col border-b border-gray-150 px-[25px] pb-[20px] pt-[30px] ${recommendation ? 'gap-[16px]' : 'gap-[13px]'}`}>
+        <section className={`flex w-full shrink-0 flex-col gap-[16px] border-b px-[25px] pt-[25px] ${selectedTags.length ? 'border-transparent pb-[5px]' : 'border-gray-150 pb-[20px]'}`}>
           <div className='flex items-center gap-[5px]'>
-            <span className={`${recommendation ? 'text-sb-18' : 'text-sb-16-hn'} text-gray-900`}>
-              {recommendation ? '태그' : '태그 선택'}
-            </span>
+            <span className='text-sb-18 tracking-[-0.72px] text-gray-900'>태그</span>
             <span className='text-r-12-hn text-gray-750'>
               ({selectionGuide ?? `최대 ${maxSelected}개`})
             </span>
           </div>
-          <div className='flex h-[30px] gap-[7px] overflow-x-auto whitespace-nowrap [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
+          <div className='flex h-[30px] gap-[7px] overflow-x-auto whitespace-nowrap pl-[3px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
             {selectedTags.length !== 0 &&
               selectedTags.map((tag) => (
                 <button
                   key={tag}
                   type='button'
-                  aria-label={recommendation ? `${tag} 태그 해제` : undefined}
-                  onClick={recommendation ? () => removeSelectedTag(tag) : undefined}
-                  className='flex h-[30px] items-center justify-center gap-[3px] rounded-[5px] border border-primary bg-green-50 px-[15px] py-[5px] text-m-14-hn text-primary'
+                  aria-label={`${tag} 태그 해제`}
+                  onClick={() => removeSelectedTag(tag)}
+                  className='flex h-[30px] shrink-0 items-center justify-center gap-[3px] rounded-[5px] border border-primary bg-green-50 px-[15px] py-[5px] text-m-14-hn text-primary'
                 >
                   {tag}
-                  <Icon name='x' size={16} color={recommendation ? 'var(--color-primary)' : '#00A14B'} onClick={recommendation ? undefined : () => removeSelectedTag(tag)} />
+                  <Icon name='x' size={16} color='var(--color-primary)' />
                 </button>
               ))}
           </div>
@@ -292,12 +291,12 @@ const TagsFilterModalContent = ({
 
         <section
           className={`flex min-h-0 w-full flex-1 flex-col px-[25px] pt-[20px] ${
-            selectedTags.length >= maxSelected ? 'gap-[8px]' : 'gap-[20px]'
+            selectedTags.length >= maxSelected ? 'gap-[8px]' : 'gap-[15px]'
           }`}
         >
           <section className='w-full'>
             <div className='relative'>
-              <Icon name='search' size={16} color='#A1A1A1' className='absolute left-[19px] top-[12px]' />
+              <Icon name='search' size={18} color='var(--color-gray-750)' className='absolute left-[19px] top-[11px]' />
               <input
                 type='text'
                 name='searchTags'
@@ -319,7 +318,7 @@ const TagsFilterModalContent = ({
                 {filteredExtraCategories.map((category) => (
                   <div
                     key={category.id}
-                    className='flex w-full flex-col gap-[15px] border-b border-gray-250 pb-[15px] pt-[20px] last:border-none'
+                    className='flex w-full flex-col gap-[15px] border-b border-gray-250 pb-[15px] pt-[20px] first:pt-0 last:border-none'
                   >
                     <span className='text-sb-16-hn text-gray-900'>
                       {category.name}
@@ -351,7 +350,7 @@ const TagsFilterModalContent = ({
                 {filteredCategories.map((category) => (
                   <div
                     key={category.id}
-                    className='flex w-full flex-col gap-[15px] border-b border-gray-250 pb-[15px] pt-[20px] last:border-none'
+                    className='flex w-full flex-col gap-[15px] border-b border-gray-250 pb-[15px] pt-[20px] first:pt-0 last:border-none'
                   >
                     <span className='text-sb-16-hn text-gray-900'>
                       {category.name}
@@ -383,18 +382,20 @@ const TagsFilterModalContent = ({
               </div>
           </section>
         </section>
-        {recommendation && (
-          <footer className='flex shrink-0 flex-col items-center gap-[6px] bg-white px-[25px] pb-[min(50px,6dvh)] pt-[10px]'>
+        {recommendation && selectedTags.length === 0 && (
+          <footer className='flex shrink-0 flex-col items-center gap-[6px] bg-white px-[25px] pb-[max(env(safe-area-inset-bottom,0px),min(50px,8dvh))] pt-[10px]'>
             <p role='status' className='w-full text-center text-r-12-hn text-gray-750 empty:hidden'>
-              {isRecommending
-                ? '추천 태그를 불러오는 중이에요.'
-                : recommendationMessage || recommendation.disabledMessage}
+              {!isRecommending && (recommendationMessage || recommendation.disabledMessage)}
             </p>
+            <span role='status' className='sr-only'>
+              {isRecommending && '태그를 자동으로 선택 중입니다...'}
+            </span>
             <Button
               type='button'
-              label='추천 태그로 선택하기'
-              className='max-w-none rounded-[27px]'
-              disabled={!recommendation.enabled || selectedTags.length > 0}
+              label={isRecommending ? '태그를 자동으로 선택 중입니다...' : '태그 자동으로 선택하기'}
+              font='m-16'
+              className='max-w-none rounded-[27px] disabled:text-gray-650'
+              disabled={!recommendation.enabled}
               loading={isRecommending}
               onClick={recommendTags}
             />
