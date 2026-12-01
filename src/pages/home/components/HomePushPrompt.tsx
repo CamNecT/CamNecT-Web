@@ -64,7 +64,7 @@ export const HomePushPrompt = ({ userId }: { userId: string }) => {
                 leftButtonText="닫기"
                 rightButtonText="환경설정"
                 onLeftClick={() => setErrorMessage(null)}
-                onRightClick={() => navigate('/me/settings')}
+                onRightClick={() => navigate('/me/settings/push-notifications')}
             />
         );
     }
@@ -77,7 +77,7 @@ export const HomePushPrompt = ({ userId }: { userId: string }) => {
             isOpen
             type="info"
             title="캠넥트 알림을 받을까요?"
-            content={'캠넥트의 새 소식을 푸시 알림으로 받아보세요.\n알림 켜기를 누르면 이 기기를 연결하고 계정의 전체 푸시 알림을 켜요.'}
+            content="캠넥트의 새 소식을 푸시 알림으로 받아보세요."
             leftButtonText="나중에"
             rightButtonText="알림 켜기"
             isActionPending={isEnabling}
