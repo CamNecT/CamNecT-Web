@@ -73,7 +73,7 @@ const QuestionTab = ({
       </div>
 
       {/* 질문글 리스트 */}
-      <div className='flex flex-col' style={{ gap: '10px' }}>
+      <div className='flex flex-col' style={{ gap: '20px' }}>
         {/* TODO: 질문글 리스트 API 연결 */}
         {filteredPosts.map((post) => {
           // 구매 상태에 따라 미리보기/포인트 표시 분기
@@ -85,7 +85,7 @@ const QuestionTab = ({
               className='flex flex-col'
               style={{
                 gap: '10px',
-                paddingBottom: '10px',
+                paddingBottom: '20px',
                 borderBottom: '1px solid var(--ColorGray2,rgb(239, 239, 239))',
               }}
             >
@@ -138,7 +138,7 @@ const QuestionTab = ({
 
                 </div>
 
-                <div className='flex items-center gap-[10px] text-r-12 text-gray-650'>
+                <div className='flex items-center gap-[7px] text-r-12 text-gray-650'>
                   <span>답변 {post.answers}</span>
                   <span className='h-[14px] w-0 border-l border-[var(--ColorGray2,#A1A1A1)]' aria-hidden />
                   <span>북마크 {post.saveCount}</span>

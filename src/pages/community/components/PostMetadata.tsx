@@ -21,11 +21,11 @@ export const PostMetadata = ({ views, likes, comments, bookmarks, createdAt }: P
         </span>
       )}
       <span className='flex items-center gap-[3px]'>
-        <Icon name='thumbs_up_stroke' size={14} color='currentColor' />
+        <Icon name='thumbs_up_stroke' size={12} color='currentColor' />
         <span className='sr-only'>좋아요 </span>
         {likes}
       </span>
-      <span className='flex items-center gap-[3px]'>
+      <span className='flex items-center gap-[2px]'>
         <Icon name='comment' size={14} color='currentColor' />
         <span className='sr-only'>댓글 </span>
         {comments ?? 0}
