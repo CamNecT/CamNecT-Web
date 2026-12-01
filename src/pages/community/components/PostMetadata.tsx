@@ -6,11 +6,10 @@ type PostMetadataProps = {
   views?: number;
   likes: number;
   comments?: number;
-  bookmarks: number;
   createdAt: string;
 };
 
-export const PostMetadata = ({ views, likes, comments, bookmarks, createdAt }: PostMetadataProps) => (
+export const PostMetadata = ({ views, likes, comments, createdAt }: PostMetadataProps) => (
   <div className='flex flex-wrap items-center gap-[10px] text-r-12 text-gray-750'>
     <div className='flex items-center gap-[5px]'>
       {views !== undefined && (
@@ -29,11 +28,6 @@ export const PostMetadata = ({ views, likes, comments, bookmarks, createdAt }: P
         <Icon name='comment' size={14} color='currentColor' />
         <span className='sr-only'>댓글 </span>
         {comments ?? 0}
-      </span>
-      <span className='flex items-center gap-[3px]'>
-        <Icon name='bookmark_stroke' size={14} color='currentColor' />
-        <span className='sr-only'>북마크 </span>
-        {bookmarks}
       </span>
     </div>
     <time className='text-[var(--ColorGray2,#A1A1A1)]'>

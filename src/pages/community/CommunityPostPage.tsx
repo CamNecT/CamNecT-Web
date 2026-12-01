@@ -136,7 +136,6 @@ const CommunityPostView = () => {
   const [myPoints, setMyPoints] = useState(0);
   const [likeCount, setLikeCount] = useState(0);
   const [isLiked, setIsLiked] = useState(false);
-  const [bookmarkCount, setBookmarkCount] = useState(0);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [isLikeLoading, setIsLikeLoading] = useState(false);
   const [isBookmarkLoading, setIsBookmarkLoading] = useState(false);
@@ -228,7 +227,6 @@ const CommunityPostView = () => {
   useEffect(() => {
     if (!selectedPost) return;
     setLikeCount(selectedPost.likes ?? 0);
-    setBookmarkCount(selectedPost.saveCount ?? 0);
     setIsLiked(likedByMe);
     setIsBookmarked(Boolean(selectedPost.bookmarked));
   }, [selectedPost, likedByMe]);
@@ -670,16 +668,14 @@ const CommunityPostView = () => {
 
   const handleBookmarkChange = async (next: boolean) => {
     if (!userId || isBookmarkLoading) return;
-    const prev = { bookmarked: isBookmarked, count: bookmarkCount };
+    const prev = { bookmarked: isBookmarked };
     setIsBookmarkLoading(true);
     setIsBookmarked(next);
     try {
       const response = await postCommunityBookmark(selectedPost.id, { userId });
       setIsBookmarked(response.data.bookmarked);
-      setBookmarkCount(response.data.bookmarkCount);
     } catch (error) {
       setIsBookmarked(prev.bookmarked);
-      setBookmarkCount(prev.count);
       showCommunityError(error, 'bookmark');
     } finally {
       setIsBookmarkLoading(false);
@@ -924,7 +920,6 @@ const CommunityPostView = () => {
                   views={selectedPost.views}
                   likes={likeCount}
                   comments={userId ? commentCount : selectedPost.comments}
-                  bookmarks={bookmarkCount}
                   createdAt={selectedPost.createdAt}
                 />
               </div>

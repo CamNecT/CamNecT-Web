@@ -124,10 +124,6 @@ const InfoTab = ({ posts, sortKey, onSortChange, selectedTag, onTagChange, isAdm
                           <Icon name='comment' className='h-[14px] w-[14px]' />
                           {post.comments}
                         </span>
-                        <span className='flex items-center gap-[3px]'>
-                          <Icon name='bookmark_stroke' className='h-[12px] w-[12px]' />
-                          {post.saveCount}
-                        </span>
                       </div>
                       <span className='h-[14px] w-0 border-l border-[var(--ColorGray2,#A1A1A1)]' aria-hidden />
                       <span>{formatTimeAgo(post.createdAt)}</span>
