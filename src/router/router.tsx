@@ -411,10 +411,7 @@ export const router = createBrowserRouter([
                             },
                             {
                                 path: "policy",
-                                children: [
-                                    { index: true, element: <ShopPointPolicyPage /> },
-                                    { path: ":section", element: <ShopPointPolicyPage /> },
-                                ],
+                                element: <ShopPointPolicyPage />,
                             },
                             {
                                 path: ":productId",
