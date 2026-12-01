@@ -24,6 +24,7 @@ import {
   updateActivityComment,
 } from '../../api/activityApi';
 import { mapDetailToActivityPost } from './utils/activityMapper';
+import { useRecordActivityView } from './hooks/useRecordActivityView';
 import defaultProfileImg from "../../assets/image/defaultProfileImg.png"
 import ImagePopUp from '../../components/ImagePopUp';
 import { LinkifiedText } from '../../components/LinkifiedText';
@@ -34,7 +35,7 @@ import CommentListItem from '../community/components/CommentItem';
 import { useCommentActions } from '../community/hooks/useCommentActions';
 import { mapFlatCommentsToTree } from '../../utils/communityMapper';
 import type { CommentItem } from '../../types/community';
-import type { ActivityCommentItem, ActivityDetailResponse } from '../../api-types/activityApiTypes';
+import type { ActivityCommentItem } from '../../api-types/activityApiTypes';
 import { useCommunityErrorPopup } from '../community/hooks/useCommunityErrorPopup';
 import GuestLoginModal from '../../components/guest/GuestLoginModal';
 import GuestContentBlur from '../../components/guest/GuestContentBlur';
@@ -73,10 +74,10 @@ const ActivityPostPage = () => {
     queryKey: userId === null ? ['activityDetail', activityId, 'guest'] : ['activityDetail', activityId],
     queryFn: () => getActivityDetail(userId, activityId!),
     enabled: !!activityId,
-    // 상세 조회(GET)마다 서버에서 조회수가 올라가기 때문에 창 포커스/재연결 시 자동 재조회 x
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
   });
+
+  // 로그인 사용자가 상세 화면을 열 때 조회수 1회 집계
+  useRecordActivityView(activityId, userId !== null);
 
   const { data: tagData } = useQuery({
     queryKey: ['tags', 'DEFAULT'],
@@ -281,17 +282,10 @@ const ActivityPostContent = ({
     [commentItemsFromApi],
   );
 
-  // 상세를 다시 불러오면 조회수가 올라가므로, 댓글·북마크·모집 상태 변경은 refetch 대신 캐시 값만 수정
-  const updateDetailCache = (updater: (data: ActivityDetailResponse['data']) => ActivityDetailResponse['data']) => {
-    queryClient.setQueryData<ActivityDetailResponse>(['activityDetail', activityId], (prev) =>
-      prev ? { ...prev, data: updater(prev.data) } : prev,
-    );
-  };
-
-  // 댓글 작성/삭제 직후 댓글 수 반영
-  const adjustDetailCommentCount = (delta: number) => {
-    updateDetailCache((data) => ({ ...data, commentCount: Math.max(0, data.commentCount + delta) }));
-  };
+  // 댓글 수: 댓글 목록 응답의 전체 개수(모든 페이지 기준)를 우선 사용
+  // 댓글 작성/삭제 후 목록을 다시 불러오면 다른 사용자가 단 댓글까지 함께 반영됨
+  const lastCommentPage = commentPages?.pages[commentPages.pages.length - 1];
+  const totalCommentCount = lastCommentPage?.data.totalCommentCount ?? selectedPost.commentCount;
 
   const {
     isSubmittingComment,
@@ -329,7 +323,6 @@ const ActivityPostContent = ({
           content,
           parentCommentId: validParentId,
         });
-        adjustDetailCommentCount(1);
         await refetchComments();
         if (validParentId !== null) resetLoadedRepliesOf(validParentId);
         return true;
@@ -343,7 +336,6 @@ const ActivityPostContent = ({
       if (!Number.isInteger(numericCommentId) || numericCommentId < 1) return;
       try {
         await deleteActivityComment(numericCommentId);
-        adjustDetailCommentCount(-1);
         await refetchComments();
         resetLoadedRepliesOf(numericCommentId);
       } catch (error) {
@@ -373,11 +365,7 @@ const ActivityPostContent = ({
       setIsBookmarked((prev) => !prev); //낙관적 업데이트
     },
     onSuccess: () => {
-      updateDetailCache((data) => ({
-        ...data,
-        isBookmarked: !data.isBookmarked,
-        bookmarkCount: Math.max(0, data.bookmarkCount + (data.isBookmarked ? -1 : 1)),
-      }));
+      queryClient.invalidateQueries({ queryKey: ['activityDetail', activityId] });
     },
   });
 
@@ -395,7 +383,7 @@ const ActivityPostContent = ({
     mutationFn: () => closeActivity(userId!, activityId),
     onSuccess: () => {
       setStatus('CLOSED');
-      updateDetailCache((data) => ({ ...data, activity: { ...data.activity, status: 'CLOSED' } }));
+      queryClient.invalidateQueries({ queryKey: ['activityDetail', activityId] });
       queryClient.invalidateQueries({ queryKey: ['activityList'] });
     },
   });
@@ -550,7 +538,7 @@ const ActivityPostContent = ({
           </div>
           <div className='flex items-center gap-[2px]'>
             <Icon name='comment' className='h-[13px] w-[13px] text-gray-750' />
-            <span>{selectedPost.commentCount}</span>
+            <span>{totalCommentCount}</span>
           </div>
           <span className='text-gray-650 pl-[5px]'>
             {formatPostDisplayDate(selectedPost.createdAt)}
@@ -671,7 +659,7 @@ const ActivityPostContent = ({
   const commentsSection = (
     <section className='flex flex-col'>
       <div className='px-[25px] pb-[15px] pt-[20px] text-[16px] font-semibold text-[var(--ColorBlack,#202023)]'>
-        댓글 ({selectedPost.commentCount})
+        댓글 ({totalCommentCount})
       </div>
       {isLoadingComments ? (
         <div className='flex items-center justify-center px-[25px] py-[30px] text-m-14 text-[var(--ColorGray2,#A1A1A1)]'>
