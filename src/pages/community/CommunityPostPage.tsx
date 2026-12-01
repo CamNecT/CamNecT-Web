@@ -1119,7 +1119,6 @@ const CommunityPostView = () => {
       ) : null}
       {userId ? (
         <BottomChat
-          likeCount={likeCount}
           isLiked={isLiked}
           onLikeChange={handleLikeChange}
           isSaved={isBookmarked}
