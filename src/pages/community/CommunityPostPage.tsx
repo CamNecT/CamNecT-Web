@@ -921,6 +921,7 @@ const CommunityPostView = () => {
                   {selectedPost.title}
                 </div>
                 <PostMetadata
+                  views={selectedPost.views}
                   likes={likeCount}
                   comments={userId ? commentCount : selectedPost.comments}
                   bookmarks={bookmarkCount}

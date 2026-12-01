@@ -107,6 +107,13 @@ const InfoTab = ({ posts, sortKey, onSortChange, selectedTag, onTagChange, isAdm
                     )}
 
                     <div className='mt-auto flex flex-wrap items-center gap-x-[10px] gap-y-[3px] text-r-12 text-gray-650'>
+                      {post.views !== undefined && (
+                        <span className='flex items-center gap-[2px]'>
+                          <Icon name='view' className='h-[15px] w-[15px]' />
+                          <span className='sr-only'>조회수 </span>
+                          {post.views}
+                        </span>
+                      )}
                       <span className='flex items-center gap-[4px]'>
                         <Icon name='thumbs_up_stroke' className='h-[12px] w-[12px]' />
                         {post.likes}
