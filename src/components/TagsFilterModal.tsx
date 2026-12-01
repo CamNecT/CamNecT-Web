@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react';
 import BottomSheetModal from './BottomSheetModal/BottomSheetModal';
+import Button from './Button';
 import Icon from './Icon';
 
 type TagItem = {
@@ -25,6 +26,8 @@ type TagSelectionGroup = {
   maxSelected: number;
 };
 
+const TAG_RECOMMENDATION_TIMEOUT_MS = 8_000;
+
 type TagsFilterModalProps = {
   isOpen: boolean;
   tags: string[];
@@ -37,6 +40,12 @@ type TagsFilterModalProps = {
   selectionGroups?: TagSelectionGroup[];
   selectionGuide?: string;
   title?: string;
+  recommendation?: {
+    enabled: boolean;
+    disabledMessage?: string;
+    timeoutMs?: number;
+    request: (signal: AbortSignal) => Promise<string[]>;
+  };
 };
 
 const TagsFilterModal = ({
@@ -50,6 +59,7 @@ const TagsFilterModal = ({
   maxSelected = 5,
   selectionGroups = [],
   selectionGuide,
+  recommendation,
 }: TagsFilterModalProps) => {
   const onCloseRef = useRef<() => void>(() => onClose);
   const handleBottomSheetClose = () => onCloseRef.current();
@@ -58,7 +68,7 @@ const TagsFilterModal = ({
     <BottomSheetModal
       isOpen={isOpen}
       onClose={handleBottomSheetClose}
-      height='86dvh'
+      height='min(640px, 86dvh)'
     >
       <TagsFilterModalContent
         tags={tags}
@@ -70,6 +80,7 @@ const TagsFilterModal = ({
         maxSelected={maxSelected}
         selectionGroups={selectionGroups}
         selectionGuide={selectionGuide}
+        recommendation={recommendation}
         onCloseRef={onCloseRef}
       />
     </BottomSheetModal>
@@ -89,11 +100,15 @@ const TagsFilterModalContent = ({
   maxSelected = 5,
   selectionGroups = [],
   selectionGuide,
+  recommendation,
   onCloseRef,
 }: TagsFilterModalContentProps) => {
   const [selectedTags, setSelectedTags] = useState<string[]>(tags);
   const [searchQuery, setSearchQuery] = useState('');
   const selectedTagsRef = useRef<string[]>(selectedTags);
+  const [isRecommending, setIsRecommending] = useState(false);
+  const [recommendationMessage, setRecommendationMessage] = useState('');
+  const pendingRecommendationRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     selectedTagsRef.current = selectedTags;
@@ -101,12 +116,62 @@ const TagsFilterModalContent = ({
 
   useEffect(() => {
     onCloseRef.current = () => {
+      if (pendingRecommendationRef.current) {
+        pendingRecommendationRef.current.abort();
+        pendingRecommendationRef.current = null;
+        setIsRecommending(false);
+      }
       onSave(selectedTagsRef.current);
       onClose();
     };
   }, [onClose, onSave, onCloseRef]);
 
+  useEffect(() => () => pendingRecommendationRef.current?.abort(), []);
+
+  const recommendTags = async () => {
+    if (!recommendation?.enabled || selectedTagsRef.current.length || pendingRecommendationRef.current) return;
+
+    const controller = new AbortController();
+    pendingRecommendationRef.current = controller;
+    setRecommendationMessage('');
+    setIsRecommending(true);
+
+    // 인증 갱신을 기다리는 경우에도 제한 시간이 지나면 수동 선택을 바로 다시 열어준다.
+    const timeoutId = window.setTimeout(() => {
+      if (pendingRecommendationRef.current !== controller) return;
+      pendingRecommendationRef.current = null;
+      controller.abort();
+      setRecommendationMessage('추천 응답이 지연되고 있어요. 태그를 직접 선택해 주세요.');
+      setIsRecommending(false);
+    }, recommendation.timeoutMs ?? TAG_RECOMMENDATION_TIMEOUT_MS);
+    controller.signal.addEventListener('abort', () => window.clearTimeout(timeoutId), { once: true });
+
+    try {
+      const suggestions = await recommendation.request(controller.signal);
+      if (controller.signal.aborted) return;
+
+      const nextTags = [...new Set(suggestions)].slice(0, maxSelected);
+      if (nextTags.length === 0) {
+        setRecommendationMessage('추천할 태그를 찾지 못했어요. 태그를 직접 선택해 주세요.');
+        return;
+      }
+      selectedTagsRef.current = nextTags;
+      setSelectedTags(nextTags);
+    } catch {
+      if (!controller.signal.aborted) {
+        setRecommendationMessage('추천 태그를 불러오지 못했어요. 태그를 직접 선택해 주세요.');
+      }
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (!controller.signal.aborted) {
+        pendingRecommendationRef.current = null;
+        setIsRecommending(false);
+      }
+    }
+  };
+
   const toggleTag = (tagName: string) => {
+    if (pendingRecommendationRef.current) return;
     if (selectedTags.includes(tagName)) {
       setSelectedTags(selectedTags.filter((tag) => tag !== tagName));
       return;
@@ -130,6 +195,7 @@ const TagsFilterModalContent = ({
       }
     }
     if (selectedTags.length >= maxSelected) return;
+    setRecommendationMessage('');
     setSelectedTags([tagName, ...selectedTags]);
   };
 
@@ -138,6 +204,7 @@ const TagsFilterModalContent = ({
   };
 
   const canSelectTag = (tagName: string) => {
+    if (isRecommending) return false;
     if (selectedTags.includes(tagName)) return true;
 
     const selectionGroup = selectionGroups.find((group) =>
@@ -199,22 +266,25 @@ const TagsFilterModalContent = ({
     <div className='flex h-full w-full min-h-0 flex-col overflow-hidden'>
 
 
-        <section className='flex w-full flex-col gap-[13px] border-b border-gray-150 px-[25px] pb-[20px] pt-[30px]'>
+        <section className={`flex w-full shrink-0 flex-col gap-[16px] border-b px-[25px] pt-[25px] ${selectedTags.length ? 'border-transparent pb-[5px]' : 'border-gray-150 pb-[20px]'}`}>
           <div className='flex items-center gap-[5px]'>
-            <span className='text-sb-16-hn text-gray-900'>태그 선택</span>
+            <span className='text-sb-18 tracking-[-0.72px] text-gray-900'>태그</span>
             <span className='text-r-12-hn text-gray-750'>
               ({selectionGuide ?? `최대 ${maxSelected}개`})
             </span>
           </div>
-          <div className='flex h-[30px] gap-[7px] overflow-x-auto whitespace-nowrap [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
+          <div className='flex h-[30px] gap-[7px] overflow-x-auto whitespace-nowrap pl-[3px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
             {selectedTags.length !== 0 &&
               selectedTags.map((tag) => (
                 <button
                   key={tag}
-                  className='flex h-[30px] items-center justify-center gap-[3px] rounded-[5px] border border-primary bg-green-50 px-[15px] py-[5px] text-m-14-hn text-primary'
+                  type='button'
+                  aria-label={`${tag} 태그 해제`}
+                  onClick={() => removeSelectedTag(tag)}
+                  className='flex h-[30px] shrink-0 items-center justify-center gap-[3px] rounded-[5px] border border-primary bg-green-50 px-[15px] py-[5px] text-m-14-hn text-primary'
                 >
                   {tag}
-                  <Icon name='x' size={16} color='#00A14B' onClick={() => removeSelectedTag(tag)} />
+                  <Icon name='x' size={16} color='var(--color-primary)' />
                 </button>
               ))}
           </div>
@@ -222,12 +292,12 @@ const TagsFilterModalContent = ({
 
         <section
           className={`flex min-h-0 w-full flex-1 flex-col px-[25px] pt-[20px] ${
-            selectedTags.length >= maxSelected ? 'gap-[8px]' : 'gap-[20px]'
+            selectedTags.length >= maxSelected ? 'gap-[8px]' : 'gap-[15px]'
           }`}
         >
           <section className='w-full'>
             <div className='relative'>
-              <Icon name='search' size={16} color='#A1A1A1' className='absolute left-[19px] top-[12px]' />
+              <Icon name='search' size={18} color='var(--color-gray-750)' className='absolute left-[19px] top-[11px]' />
               <input
                 type='text'
                 name='searchTags'
@@ -249,7 +319,7 @@ const TagsFilterModalContent = ({
                 {filteredExtraCategories.map((category) => (
                   <div
                     key={category.id}
-                    className='flex w-full flex-col gap-[15px] border-b border-gray-250 pb-[15px] pt-[20px] last:border-none'
+                    className='flex w-full flex-col gap-[15px] border-b border-gray-250 pb-[15px] pt-[20px] first:pt-0 last:border-none'
                   >
                     <span className='text-sb-16-hn text-gray-900'>
                       {category.name}
@@ -281,7 +351,7 @@ const TagsFilterModalContent = ({
                 {filteredCategories.map((category) => (
                   <div
                     key={category.id}
-                    className='flex w-full flex-col gap-[15px] border-b border-gray-250 pb-[15px] pt-[20px] last:border-none'
+                    className='flex w-full flex-col gap-[15px] border-b border-gray-250 pb-[15px] pt-[20px] first:pt-0 last:border-none'
                   >
                     <span className='text-sb-16-hn text-gray-900'>
                       {category.name}
@@ -313,6 +383,25 @@ const TagsFilterModalContent = ({
               </div>
           </section>
         </section>
+        {recommendation && selectedTags.length === 0 && (
+          <footer className='flex shrink-0 flex-col items-center gap-[6px] bg-white px-[25px] pb-[max(env(safe-area-inset-bottom,0px),min(50px,8dvh))] pt-[10px]'>
+            <p role='status' className='w-full text-center text-r-12-hn text-gray-750 empty:hidden'>
+              {!isRecommending && (recommendationMessage || recommendation.disabledMessage)}
+            </p>
+            <span role='status' className='sr-only'>
+              {isRecommending && '태그를 자동으로 선택 중입니다...'}
+            </span>
+            <Button
+              type='button'
+              label={isRecommending ? '태그를 자동으로 선택 중입니다...' : '태그 자동으로 선택하기'}
+              font='m-16'
+              className='max-w-none rounded-[27px] disabled:text-gray-650'
+              disabled={!recommendation.enabled}
+              loading={isRecommending}
+              onClick={recommendTags}
+            />
+          </footer>
+        )}
     </div>
   );
 };
