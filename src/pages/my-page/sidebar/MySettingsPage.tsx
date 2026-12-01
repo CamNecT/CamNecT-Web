@@ -1,6 +1,8 @@
+import { IoMdPhonePortrait } from "react-icons/io";
 import { useNavigate } from "react-router-dom";
 import { HeaderLayout } from "../../../layouts/HeaderLayout";
 import { MainHeader } from "../../../layouts/headers/MainHeader";
+import Icon from "../../../components/Icon";
 import PopUp from "../../../components/Pop-up";
 import defaultProfileImg from "../../../assets/image/defaultProfileImg.png"
 import { useAuthStore } from "../../../store/useAuthStore";
@@ -61,7 +63,14 @@ export const MySettingsPage = () => {
                 </svg>
             ),
             onClick: () => navigate('terms')
-        }
+        },
+        {
+            id: 'install-guide',
+            label: '앱 설치 방법',
+            icon: <IoMdPhonePortrait aria-hidden="true" className="size-5 text-gray-750" />,
+            onClick: () => navigate('install-guide'),
+            showArrow: true,
+        },
     ];
 
     if (isSettingLoading) {
@@ -134,6 +143,7 @@ export const MySettingsPage = () => {
                 <div className="flex flex-col">
                     {menuItems.map((item) => (
                         <button
+                            type="button"
                             key={item.id}
                             onClick={item.onClick}
                             className="w-full flex items-center gap-[12px] px-[25px] py-[20px]"
@@ -144,6 +154,7 @@ export const MySettingsPage = () => {
                             <span className="flex-1 text-left text-m-16-hn text-gray-750">
                                 {item.label}
                             </span>
+                            {item.showArrow && <Icon name="arrow_right" size={18} className="text-gray-750" />}
                         </button>
                     ))}
                 </div>

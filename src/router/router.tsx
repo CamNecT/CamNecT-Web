@@ -34,6 +34,7 @@ import IconPreviewPage from "../pages/IconPreviewPage";
 import { MypageEditPage } from "../pages/my-page/MypageEditPage";
 import { FollowerPage } from "../pages/my-page/MypageFollowerPage";
 import { MypagePage } from "../pages/my-page/MypagePage";
+import { NotificationGuidePage } from "../pages/my-page/notification-guide/NotificationGuidePage";
 import { AccountSettingsPage } from "../pages/my-page/sidebar/AccountSettingsPage";
 import { DeleteAccountPage } from "../pages/my-page/sidebar/DeleteAccountPage";
 import { EditPasswordPage } from "../pages/my-page/sidebar/EditPasswordPage";
@@ -261,6 +262,10 @@ export const router = createBrowserRouter([
                                     {
                                         path: "terms",
                                         element: <TermsPage/>
+                                    },
+                                    {
+                                        path: "install-guide",
+                                        element: <NotificationGuidePage mode="install" />
                                     }
                                 ]
                             },
