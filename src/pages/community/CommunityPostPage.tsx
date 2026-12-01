@@ -909,7 +909,8 @@ const CommunityPostView = () => {
                 </div>
               ) : (
                 <div className='text-[12px] font-normal text-[var(--ColorMain,#00C56C)]'>
-                  {selectedPost.boardType} 게시판{userId ? ' >' : ''}
+                  {/* 게시판 이동 기능이 없어 디자인에서 꺽쇠(>)를 제거했다. */}
+                  {selectedPost.boardType} 게시판
                 </div>
               )}
               <div className='flex flex-col gap-[13px]'>
