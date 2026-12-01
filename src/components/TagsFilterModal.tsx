@@ -43,6 +43,7 @@ type TagsFilterModalProps = {
   recommendation?: {
     enabled: boolean;
     disabledMessage?: string;
+    timeoutMs?: number;
     request: (signal: AbortSignal) => Promise<string[]>;
   };
 };
@@ -142,7 +143,7 @@ const TagsFilterModalContent = ({
       controller.abort();
       setRecommendationMessage('추천 응답이 지연되고 있어요. 태그를 직접 선택해 주세요.');
       setIsRecommending(false);
-    }, TAG_RECOMMENDATION_TIMEOUT_MS);
+    }, recommendation.timeoutMs ?? TAG_RECOMMENDATION_TIMEOUT_MS);
     controller.signal.addEventListener('abort', () => window.clearTimeout(timeoutId), { once: true });
 
     try {

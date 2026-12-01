@@ -129,7 +129,9 @@ export type CreateCommunityPostResult = {
   postId: number;
 };
 
-export type CommunityTagSuggestionBody = Pick<CreateCommunityPostBody, "boardCode" | "title" | "content">;
+export type CommunityTagSuggestionBody = Pick<CreateCommunityPostBody, "boardCode" | "title" | "content"> & {
+  imageKey?: string;
+};
 
 export type CommunityTagSuggestion = {
   id: number;

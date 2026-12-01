@@ -2,7 +2,9 @@ import { AxiosError } from 'axios';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import type {
+    CommunityAttachment,
     CommunityErrorResponse,
+    CommunityTagSuggestionBody,
     CommunityUploadPresignItemResponse,
     UpdateCommunityPostBody,
 } from '../../api-types/communityApiTypes';
@@ -38,6 +40,8 @@ const MAX_ATTACHMENTS = 3;
 const MAX_FILENAME_LENGTH = 255;
 const MAX_FILE_SIZE_MB = 10;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+const MAX_TAG_SUGGESTION_IMAGE_BYTES = 8_000_000;
+const IMAGE_TAG_SUGGESTION_TIMEOUT_MS = 70_000;
 const ALLOWED_MIME_TYPES = new Set([
     'application/pdf',
     'image/jpeg',
@@ -134,6 +138,11 @@ export const WritePage = () => {
         editPost?.attachments ?? []
     );
     const [newAttachments, setNewAttachments] = useState<AttachmentItem[]>([]);
+    const recommendationUploadsRef = useRef(new Map<string, {
+        ownerId: number;
+        expiresAt: string;
+        attachment: CommunityAttachment;
+    }>());
     // 숨김 파일 input 제어
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const { prepareFile, revokeUrl } = useFileUpload({
@@ -146,15 +155,35 @@ export const WritePage = () => {
     );
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const hasTagSuggestionText = Boolean(title.trim() || content.trim());
+    // 추천 API는 한 장만 받으므로 첨부 순서에서 분석 가능한 첫 이미지를 사용한다.
+    const suggestionImage = newAttachments.find((item) =>
+        item.kind === 'image' && item.file.size <= MAX_TAG_SUGGESTION_IMAGE_BYTES,
+    );
+    const hasTagSuggestionInput = hasTagSuggestionText || Boolean(suggestionImage);
 
     const requestTagSuggestions = async (signal: AbortSignal) => {
         if (!boardType) return [];
 
-        const { data } = await getCommunityTagSuggestions({
+        const draft: CommunityTagSuggestionBody = {
             boardCode: boardType === '질문' ? 'QUESTION' : 'INFO',
             title: title.trim() ? title : '',
             content: content.trim() ? content : '',
-        }, signal);
+        };
+        const suggest = async () => {
+            if (!suggestionImage) return getCommunityTagSuggestions(draft, signal);
+
+            try {
+                const ownerId = Number(userId);
+                if (!Number.isInteger(ownerId) || ownerId < 1) throw new Error('로그인 정보가 없습니다.');
+                const [uploadedImage] = await uploadAttachments([suggestionImage], ownerId, signal);
+                return await getCommunityTagSuggestions({ ...draft, imageKey: uploadedImage.fileKey }, signal);
+            } catch (error) {
+                // 이미지 업로드나 OCR에 실패해도 제목·본문이 있으면 텍스트 추천을 이용할 수 있다.
+                if (signal.aborted || !hasTagSuggestionText) throw error;
+                return getCommunityTagSuggestions(draft, signal);
+            }
+        };
+        const { data } = await suggest();
 
         // 게시할 때도 같은 태그 ID로 변환되는 항목만 기존 태그 선택 목록에 반영한다.
         return data.flatMap(({ id }) => {
@@ -240,8 +269,9 @@ export const WritePage = () => {
 
     // Presign 발급 → S3 PUT → 서버에 넘길 첨부 메타 생성
     const uploadAttachments = async (
-        attachments: { file: File; kind: 'image' | 'pdf' }[],
+        attachments: AttachmentItem[],
         ownerId: number,
+        signal?: AbortSignal,
     ) => {
         if (attachments.length === 0) return [];
 
@@ -251,7 +281,19 @@ export const WritePage = () => {
                 ? [images[0], ...attachments.filter((item) => item !== images[0])]
                 : attachments;
 
-        const presignItems = orderedAttachments.map((item) => ({
+        const uploadedById = new Map<string, CommunityAttachment>();
+        const pendingAttachments = orderedAttachments.filter(({ id }) => {
+            const cached = recommendationUploadsRef.current.get(id);
+            // 게시 요청이 처리되는 동안에도 임시 티켓에 만료 여유가 있어야 한다.
+            if (cached?.ownerId !== ownerId || !(Date.parse(cached.expiresAt) > Date.now() + 30_000)) {
+                return true;
+            }
+            uploadedById.set(id, cached.attachment);
+            return false;
+        });
+        if (pendingAttachments.length === 0) return [...uploadedById.values()];
+
+        const presignItems = pendingAttachments.map((item) => ({
             contentType: item.file.type,
             size: item.file.size,
             originalFilename: item.file.name,
@@ -262,6 +304,7 @@ export const WritePage = () => {
             presignResponse = await postCommunityUploadPresign({
                 params: { userId: ownerId },
                 body: { items: presignItems },
+                signal,
             });
         } catch (error) {
             const status = (error as AxiosError)?.response?.status;
@@ -275,19 +318,19 @@ export const WritePage = () => {
 
         const presignedItems: CommunityUploadPresignItemResponse[] =
             presignResponse.data.items ?? [];
-        if (presignedItems.length !== orderedAttachments.length) {
+        if (presignedItems.length !== pendingAttachments.length) {
             throw new Error('Presign 응답 개수가 업로드 파일 수와 일치하지 않습니다.');
         }
 
         const sizes = await Promise.all(
-            orderedAttachments.map(async (item) => {
+            pendingAttachments.map(async (item) => {
                 if (item.kind !== 'image') return { width: 0, height: 0 };
                 return getImageSize(item.file);
             }),
         );
 
         if (
-            orderedAttachments.some(
+            pendingAttachments.some(
                 (item, index) =>
                     item.kind === 'image' &&
                     (sizes[index].width < 1 || sizes[index].height < 1),
@@ -298,7 +341,7 @@ export const WritePage = () => {
 
         await Promise.all(
             presignedItems.map((presigned, index) => {
-                const attachment = orderedAttachments[index];
+                const attachment = pendingAttachments[index];
                 const headers = {
                     'Content-Type': attachment.file.type,
                     ...(presigned.requiredHeaders ?? {}),
@@ -307,6 +350,7 @@ export const WritePage = () => {
                     method: 'PUT',
                     headers,
                     body: attachment.file,
+                    signal,
                 }).then(
                     (response) => {
                         if (!response.ok) throw response;
@@ -324,13 +368,23 @@ export const WritePage = () => {
 
         // 이미지의 width/height는 서버 계약상 한 쪽만 보낼 수 없으므로 함께 추가하고,
         // PDF처럼 크기 정보가 없는 파일에는 두 필드를 모두 생략한다.
-        return presignedItems.map((item, index) => ({
-            fileKey: item.fileKey,
-            fileSize: orderedAttachments[index].file.size,
-            ...(orderedAttachments[index].kind === 'image'
-                ? { width: sizes[index].width, height: sizes[index].height }
-                : {}),
-        }));
+        signal?.throwIfAborted();
+        presignedItems.forEach((item, index) => {
+            const { id, file, kind } = pendingAttachments[index];
+            const attachment = {
+                fileKey: item.fileKey,
+                fileSize: file.size,
+                ...(kind === 'image' ? sizes[index] : {}),
+            };
+            uploadedById.set(id, attachment);
+            // 추천에 사용한 키는 아직 게시에 사용할 수 있는 임시 첨부 키다.
+            if (signal) recommendationUploadsRef.current.set(id, { ownerId, expiresAt: item.expiresAt, attachment });
+        });
+        return orderedAttachments.map(({ id }) => {
+            const attachment = uploadedById.get(id);
+            if (!attachment) throw new Error('업로드된 첨부파일을 찾을 수 없습니다.');
+            return attachment;
+        });
     };
 
     // 모바일 키보드 높이에 맞춰 하단 사진 영역 위치 업데이트
@@ -470,6 +524,7 @@ export const WritePage = () => {
 
     // 개별 미리보기 삭제 + object URL 해제
     const handleRemoveAttachment = (id: string) => {
+        recommendationUploadsRef.current.delete(id);
         setNewAttachments((prev) => {
             const target = prev.find((attachment) => attachment.id === id);
             if (target) {
@@ -522,10 +577,7 @@ export const WritePage = () => {
         setIsSubmitting(true);
         try {
             const uploadedAttachments = await uploadAttachments(
-                newAttachments.map((attachment) => ({
-                    file: attachment.file,
-                    kind: attachment.kind,
-                })),
+                newAttachments,
                 numericUserId,
             );
             if (isEditMode && postId) {
@@ -606,6 +658,8 @@ export const WritePage = () => {
                 return;
             }
 
+            // 게시 요청에서 티켓이 사용됐을 수 있으므로 재시도에는 새 티켓을 받는다.
+            recommendationUploadsRef.current.clear();
             const response = await createCommunityPost({
                 params: { userId: numericUserId },
                 body: {
@@ -1099,10 +1153,11 @@ export const WritePage = () => {
                 categories={filterCategories}
                 allTags={filterTags}
                 recommendation={isEditMode ? undefined : {
-                    enabled: Boolean(boardType) && hasTagSuggestionText,
-                    disabledMessage: !boardType && hasTagSuggestionText
+                    enabled: Boolean(boardType) && hasTagSuggestionInput,
+                    disabledMessage: !boardType && hasTagSuggestionInput
                         ? '추천 태그를 받으려면 게시판을 먼저 선택해 주세요.'
                         : undefined,
+                    timeoutMs: suggestionImage ? IMAGE_TAG_SUGGESTION_TIMEOUT_MS : undefined,
                     request: requestTagSuggestions,
                 }}
             />
