@@ -18,6 +18,7 @@ import SaveToggle from '../../layouts/BottomChat/components/SaveToggle';
 import { HeaderLayout } from '../../layouts/HeaderLayout';
 import { useAuthStore } from '../../store/useAuthStore';
 import { formatOnlyDate } from '../../utils/formatDate';
+import { useRecordActivityView } from './hooks/useRecordActivityView';
 import { mapDetailToActivityPost, mapRecruitmentItemToTeamRecruitPost } from './utils/activityMapper';
 import type { TeamRecruitPost } from '../../types/activityPage/activityPageTypes';
 
@@ -90,10 +91,10 @@ export const ExternalActivityPostPage = () => {
     queryKey: isGuest ? ['activityDetail', activityId, 'guest'] : ['activityDetail', activityId],
     queryFn: () => getActivityDetail(userId, activityId!),
     enabled: !!activityId,
-    // 상세 조회(GET)마다 서버에서 조회수가 올라가기 때문에 창 포커스/재연결 시 자동 재조회 x
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
   });
+
+  // 로그인 사용자가 상세 화면을 열 때 조회수 1회 집계
+  useRecordActivityView(activityId, !isGuest);
 
   const { data: tagData } = useQuery({
       queryKey: ['tags', 'DEFAULT'],
@@ -123,10 +124,7 @@ export const ExternalActivityPostPage = () => {
   const closeMutation = useMutation({
     mutationFn: () => closeAdminActivity(activityId!),
     onSuccess: () => {
-      // 상세를 다시 불러오면 조회수가 올라가므로 캐시의 모집 상태만 변경
-      queryClient.setQueryData<ActivityDetailResponse>(['activityDetail', activityId], (prev) =>
-        prev ? { ...prev, data: { ...prev.data, activity: { ...prev.data.activity, status: 'CLOSED' } } } : prev,
-      );
+      queryClient.invalidateQueries({ queryKey: ['activityDetail', activityId] });
       queryClient.invalidateQueries({ queryKey: ['activityList'] });
     },
   });
@@ -148,7 +146,6 @@ export const ExternalActivityPostPage = () => {
           data: {
             ...prev.data,
             isBookmarked: !prev.data.isBookmarked,
-            bookmarkCount: Math.max(0, prev.data.bookmarkCount + (prev.data.isBookmarked ? -1 : 1)),
           },
         });
       }
@@ -157,12 +154,17 @@ export const ExternalActivityPostPage = () => {
     },
 
     onError: (_err, _vars, ctx) => {
+      // 캐시 전체가 아니라 북마크 상태만 되돌림 (그사이 바뀐 모집 상태 등은 유지)
       if (ctx?.prev) {
-        queryClient.setQueryData(['activityDetail', activityId], ctx.prev);
+        queryClient.setQueryData<ActivityDetailResponse>(['activityDetail', activityId], (current) =>
+          current ? { ...current, data: { ...current.data, isBookmarked: ctx.prev!.data.isBookmarked } } : current,
+        );
       }
     },
 
-    // 성공 시에는 낙관적 업데이트 값을 그대로 사용 (상세 재조회 시 조회수가 올라가므로 refetch하지 않음)
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['activityDetail', activityId] });
+    },
   });
 
   //팀원 모집 데이터
