@@ -10,7 +10,6 @@ import Icon from '../../components/Icon';
 import PopUp from '../../components/Pop-up';
 import { getRequestErrorKind } from '../../components/requestErrorPopup';
 import PressableMotion from '../../components/PressableMotion';
-import { useFcmToken } from '../../hooks/useFcmNotification';
 import { FullLayout } from '../../layouts/FullLayout';
 import { Logo } from '../../layouts/headers/HomeHeader';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -22,6 +21,7 @@ import CommunityBox from './components/CommunityBox';
 import ContestBox from './components/ContestBox';
 import PointBox from './components/PointBox';
 import { GuestHomeView } from './components/GuestHomeView';
+import { HomePushPrompt } from './components/HomePushPrompt';
 import RecommendBox from './components/RecommendBox';
 import { homeGreetingUser } from './homeData';
 import { mapHomeResponseToViewModel } from './homeMapper';
@@ -79,49 +79,6 @@ export const HomePage = () => {
         state.items.some((notice) => !notice.isRead),
     );
     const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-    const { handleRequestPermission } = useFcmToken();
-    const [isNotificationPopupOpen, setIsNotificationPopupOpen] = useState(false);
-
-    useEffect(() => {
-        if (!isAuthenticated) return;
-
-        // 브라우저가 Notification API를 지원하는지 확인
-        if (!("Notification" in window)) return;
-
-        // 세션 내에 이미 등록을 시도했는지 확인
-        const isRegisteredInSession = sessionStorage.getItem('FCM_REGISTERED_IN_SESSION');
-
-        // 1. 이미 알림 권한이 허용된 상태라면 (이번 세션 최초 1회만 등록/최신화)
-        if (Notification.permission === 'granted' && !isRegisteredInSession) {
-            handleRequestPermission();
-            sessionStorage.setItem('FCM_REGISTERED_IN_SESSION', 'true');
-            return;
-        }
-
-        // 2. 권한이 아직 '기본' 상태이고 안내 팝업을 본 적 없다면 우리 서비스 팝업 띄우기
-        const hasSeenPopup = localStorage.getItem('HAS_SEEN_FCM_PROMPT');
-        if (Notification.permission === 'default' && !hasSeenPopup) {
-            // cascading 방지
-            const timer = setTimeout(() => {
-                setIsNotificationPopupOpen(true);
-            }, 500);
-            return () => clearTimeout(timer);
-        }
-    }, [isAuthenticated, handleRequestPermission]);
-
-    const handleClosePopup = () => {
-        setIsNotificationPopupOpen(false);
-
-        // 이번 브라우저에서는 다시 질문 X
-        localStorage.setItem('HAS_SEEN_FCM_PROMPT', 'true');
-    }
-
-    const handleConfirmNotification = async () => {
-        setIsNotificationPopupOpen(false);
-        // 이번 브라우저에서는 다시 질문 X
-        localStorage.setItem('HAS_SEEN_FCM_PROMPT', 'true');
-        await handleRequestPermission();
-    };
     const storedUserName = useAuthStore((state) => state.user?.name);
     const storedUserId = useAuthStore((state) => state.user?.id);
     const userIdParam = isAuthenticated ? resolveUserIdParam(storedUserId) : null;
@@ -345,18 +302,10 @@ export const HomePage = () => {
                 ) : <GuestHomeView contests={homeViewModel.contests} />}
             </div>
 
-            {/* FCM 알림 권한 요청 팝업 (Soft Prompt) */}
-            <PopUp
-                isOpen={isAuthenticated && isNotificationPopupOpen && !popUpConfig}
-                type="info"
-                title="실시간 채팅 알림"
-                content="새로운 메시지 알림을 받으시겠어요?\n언제든 설정에서 변경할 수 있습니다."
-                leftButtonText="나중에"
-                rightButtonText="알림 켜기"
-                onLeftClick={handleClosePopup}
-                onRightClick={handleConfirmNotification}
-            />
-            
+            {isAuthenticated && storedUserId && !isPending && !popUpConfig && (
+                <HomePushPrompt key={storedUserId} userId={storedUserId} />
+            )}
+
             {popUpConfig && (
                 <PopUp
                     isOpen={!!popUpConfig}

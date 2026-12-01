@@ -7,7 +7,7 @@ import { type AuthUser, useAuthStore } from "../store/useAuthStore";
 const preferencesKey = (userId: string | undefined) => ["pushNotificationPreferences", userId] as const;
 
 // 전체 푸시 알림 설정 조회/저장 훅 (GET/PATCH /api/me/notification-preferences)
-export const usePushNotificationPreferences = () => {
+export const usePushNotificationPreferences = (shouldFetchPreferences = true) => {
     const user = useAuthStore((state) => state.isAuthenticated ? state.user : null);
     const queryClient = useQueryClient(); // 저장 성공 후 조회 캐시를 최신화
 
@@ -19,8 +19,8 @@ export const usePushNotificationPreferences = () => {
             const response = await getPushNotificationPreferences(signal);
             return response.data;
         },
-        // 로그인한 사용자 ID가 있을 때만 자동 조회
-        enabled: !!user?.id,
+        // 설정 값을 표시하는 화면에서 로그인한 계정의 설정을 조회
+        enabled: shouldFetchPreferences && !!user?.id,
     });
 
     // 2. 전체 푸시 알림 설정 저장 [PATCH] (isSavingPreferences : 진행 여부 확인)

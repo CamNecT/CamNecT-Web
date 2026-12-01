@@ -18,7 +18,7 @@ export const updatePushNotificationPreferences = async (data: PushNotificationPr
     return response.data;
 };
 
-export const registerFcmToken = async (data: RegisterFcmTokenRequest) => {
-    const response = await axiosInstance.post<RegisterFcmTokenResponse>("/api/notifications/push/tokens", data);
+export const registerFcmToken = async (data: RegisterFcmTokenRequest, signal?: AbortSignal) => {
+    const response = await axiosInstance.post<RegisterFcmTokenResponse>("/api/notifications/push/tokens", data, { signal });
     return response.data;
 };
