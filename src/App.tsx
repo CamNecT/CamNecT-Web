@@ -3,6 +3,7 @@ import { matchPath, Outlet, useLocation, useMatches } from 'react-router-dom';
 import GlobalOfflineBanner from './components/GlobalOfflineBanner';
 import { ScrollToTop } from './components/ScrollToTop';
 import { useUnreadCountQuery } from './hooks/useChatQuery';
+import { PushDeviceContext, useFcmNotification } from './hooks/useFcmNotification';
 import { useGlobalNetworkStatus } from './hooks/useGlobalNetworkStatus';
 import { defaultPageMetadata, usePageMetadata, type PageMetadata } from './hooks/usePageMetadata';
 import { useSocketInitializer } from './hooks/useSocketInitializer';
@@ -111,6 +112,7 @@ function App() {
 
   useSocketInitializer(); //todo 여기서부터 호출하는 이유?
   useUnreadCountQuery();
+  const pushDevice = useFcmNotification(isLoaded); // 현재 계정의 푸시 상태를 환경설정과 공유
 
   // 브라우저 연결 상태를 구독하고 전역 offline 팝업을 렌더링하는 UI 진입점을 담당한다.
   // 구체적인 API 실패 문구와 재시도 정책은 각 도메인 호출부에서 결정한다.
@@ -125,7 +127,9 @@ function App() {
         <script type="application/ld+json">{siteNameStructuredData}</script>
       )}
       <ScrollToTop/>
-      <Outlet/>
+      <PushDeviceContext.Provider value={pushDevice}>
+        <Outlet/>
+      </PushDeviceContext.Provider>
       <GlobalOfflineBanner />
     </div>
   );
