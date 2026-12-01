@@ -1,8 +1,9 @@
-import { LuEllipsisVertical, LuMonitorDown, LuShare } from 'react-icons/lu';
+import { LuEllipsisVertical, LuMonitorDown, LuShare, LuSlidersHorizontal } from 'react-icons/lu';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../../../components/Icon';
 import { HeaderLayout } from '../../../layouts/HeaderLayout';
 import { MainHeader } from '../../../layouts/headers/MainHeader';
+import { isStandalone } from '../../../utils/isStandalone';
 import { getCurrentGuideDeviceId } from './guideDevice';
 import { notificationGuides, type GuideIconName, type GuideItem, type GuideStep, type NotificationGuideMode } from './notificationGuideData';
 
@@ -10,6 +11,7 @@ const stepIcons = {
     share: { label: '공유', icon: LuShare },
     chromeMenu: { label: '더보기', icon: LuEllipsisVertical },
     install: { label: '설치', icon: LuMonitorDown },
+    siteInfo: { label: '사이트 정보 보기', icon: LuSlidersHorizontal },
 };
 
 const GuideStepIcon = ({ name }: { name: GuideIconName }) => {
@@ -65,23 +67,23 @@ const GuideDeviceItem = ({ item, isCurrent = false }: { item: GuideItem; isCurre
     </section>
 );
 
-// 앱 설치 안내 화면
+// 앱 설치/알림 켜기 안내 공통 화면 (mode로 안내 내용 선택)
 export const NotificationGuidePage = ({ mode }: { mode: NotificationGuideMode }) => {
     const navigate = useNavigate();
     const { key } = useLocation();
     const guide = notificationGuides[mode]; // 현재 주소에 해당하는 제목과 안내 문구
 
-    // 1. 현재 사용 중인 기기/브라우저에 해당하는 안내 한 건을 선택
-    const currentDeviceId = getCurrentGuideDeviceId(navigator.userAgent, navigator.maxTouchPoints);
+    // 1. 기기와 브라우저, 설치 앱으로 열었는지에 따라 안내 한 건을 선택
+    const currentDeviceId = getCurrentGuideDeviceId(mode, navigator.userAgent, navigator.maxTouchPoints, isStandalone());
     const currentItem = guide.items.find((item) => item.id === currentDeviceId);
 
     // 2. 현재 안내를 찾았으면 나머지를 접고, 판별에 실패했으면 전체를 펼쳐서 표시
     const otherItems = currentItem ? guide.items.filter((item) => item.id !== currentItem.id) : [];
 
-    // 직접 주소로 진입한 경우에는 환경설정으로, 메뉴에서 진입한 경우에는 이전 화면으로 이동
+    // 직접 주소로 진입한 경우에는 연결된 설정 화면으로, 메뉴에서 진입한 경우에는 이전 화면으로 이동
     const handleBack = () => {
         if (key === 'default') {
-            navigate('/me/settings', { replace: true });
+            navigate(mode === 'notifications' ? '/me/settings/push-notifications' : '/me/settings', { replace: true });
             return;
         }
         navigate(-1);

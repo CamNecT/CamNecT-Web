@@ -144,8 +144,8 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
                                             onClick={() => handleNavigation("settings/install-guide")}
                                             className="inline-flex items-center gap-[15px] p-[10px]"
                                         >
-                                            <IoMdPhonePortrait className="w-[20px] h-[20px] text-gray-750" />
-                                            <span className="text-r-16-hn text-gray-750">앱 설치</span>
+                                            <IoMdPhonePortrait aria-hidden="true" className="w-[20px] h-[20px] text-gray-750" />
+                                            <span className="text-r-16-hn text-gray-750">앱 설치 방법</span>
                                         </button>
                                     </div>
                                 </div>
