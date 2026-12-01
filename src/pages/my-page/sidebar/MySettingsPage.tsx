@@ -68,7 +68,6 @@ export const MySettingsPage = () => {
             label: '푸시 알림',
             icon: <Icon name="bell_notification" size={22} color="var(--color-gray-750)" />,
             onClick: () => navigate('push-notifications'),
-            showArrow: true,
         },
     ];
 
@@ -153,7 +152,6 @@ export const MySettingsPage = () => {
                             <span className="flex-1 text-left text-m-16-hn text-gray-750">
                                 {item.label}
                             </span>
-                            {item.showArrow && <Icon name="arrow_right" size={18} className="text-gray-750" />}
                         </button>
                     ))}
                 </div>
