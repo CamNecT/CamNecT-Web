@@ -4,13 +4,13 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router-dom';
 import { router } from './router/router';
 import { queryClient } from './api/queryClient';
+import { registerFirebaseMessagingWorker } from './shared/firebase';
 import './styles/global.css'
 
 // Service Worker 등록 (브라우저 실행 시) -> 푸시알림 받기 위해
 if (window.isSecureContext && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('/firebase-messaging-sw.js')
+    registerFirebaseMessagingWorker()
       .then((registration) => {
         console.log('Service Worker 등록 성공', registration.scope);
       })
