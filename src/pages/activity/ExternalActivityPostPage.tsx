@@ -13,6 +13,7 @@ import PopUp from '../../components/Pop-up';
 import GuestContentBlur from '../../components/guest/GuestContentBlur';
 import GuestLoginModal from '../../components/guest/GuestLoginModal';
 import { RecruitPost } from '../../components/posts/RecruitPost';
+import { getPostPageMetadata, usePageMetadata } from '../../hooks/usePageMetadata';
 import SaveToggle from '../../layouts/BottomChat/components/SaveToggle';
 import { HeaderLayout } from '../../layouts/HeaderLayout';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -21,6 +22,10 @@ import { mapDetailToActivityPost, mapRecruitmentItemToTeamRecruitPost } from './
 import type { TeamRecruitPost } from '../../types/activityPage/activityPageTypes';
 
 const REPLACE_IMAGE = replaceImg;
+const EXTERNAL_POST_METADATA = {
+  title: '대외활동·취업정보 | CamNect',
+  description: '건국대 학생과 동문을 위한 대외활동과 취업정보를 확인하세요.',
+};
 
 // 비회원 팀원 모집 탭에 블러로 깔 mock data
 const GUEST_RECRUIT_PLACEHOLDERS: TeamRecruitPost[] = [
@@ -108,6 +113,11 @@ export const ExternalActivityPostPage = () => {
     if (!detailResponse?.data) return null;
     return mapDetailToActivityPost(detailResponse.data, tagIdToNameMap);
   }, [detailResponse, tagIdToNameMap]);
+
+  const publicPost = !isError && (selectedPost?.tab === 'external' || selectedPost?.tab === 'job')
+    ? { title: selectedPost.title, content: selectedPost.context }
+    : undefined;
+  usePageMetadata(getPostPageMetadata(EXTERNAL_POST_METADATA, publicPost));
 
   //팀원 모집 중지
   const closeMutation = useMutation({

@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes } from 'react';
-import { motion, type HTMLMotionProps } from 'framer-motion';
+import { motion, type HTMLMotionProps, type MotionProps } from 'framer-motion';
+import { Link, type LinkProps } from 'react-router-dom';
 
 type PressableIntensity = 'strong' | 'soft';
 
@@ -48,7 +49,14 @@ type PressableMotionButtonProps =
     intensity?: PressableIntensity;
 };
 
-type PressableMotionProps = PressableMotionDivProps | PressableMotionButtonProps;
+type PressableMotionLinkProps = Omit<LinkProps, keyof MotionProps> & MotionProps & {
+    as: 'link';
+    intensity?: PressableIntensity;
+};
+
+type PressableMotionProps = PressableMotionDivProps | PressableMotionButtonProps | PressableMotionLinkProps;
+
+const MotionLink = motion.create(Link);
 
 const PressableMotion = ({
     as = 'div',
@@ -63,6 +71,17 @@ const PressableMotion = ({
     const resolvedTransition = transition ?? selectedTapMotion.transition;
     // 호출부에서 넘긴 style이 필수 스타일을 덮어쓰지 않도록 뒤에 병합
     const resolvedStyle = { ...pressableStyle, ...style };
+
+    if (as === 'link') {
+        return (
+            <MotionLink
+                whileTap={resolvedWhileTap}
+                transition={resolvedTransition}
+                style={{ ...resolvedStyle, WebkitTouchCallout: style?.WebkitTouchCallout ?? 'default' }}
+                {...(props as Omit<PressableMotionLinkProps, 'as' | 'intensity'>)}
+            />
+        );
+    }
 
     if (as === 'button') {
         return (

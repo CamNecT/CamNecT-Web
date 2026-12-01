@@ -601,7 +601,7 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
 
         setConfirmPopUpConfig({
             title: "채팅을 종료하시겠습니까?",
-            content: '채팅은 목록에 보관되며 더 이상 대화할 수 없습니다.\n이후 언제든 삭제할 수 있습니다.',
+            content: '채팅은 보관되며 재개할 수 없습니다.\n이후 언제든 삭제할 수 있습니다.',
             leftButtonText: "채팅 종료",
             showDeleteCheckbox: true,
             onConfirm: (shouldDeleteChatRoom?: boolean) => {
