@@ -42,6 +42,7 @@ import { MyBookmarksPage } from "../pages/my-page/sidebar/MyBookmarksPage";
 import { MyPostsPage } from "../pages/my-page/sidebar/MyPostPage";
 import { MySettingsPage } from "../pages/my-page/sidebar/MySettingsPage";
 import { PhoneSettingsPage } from "../pages/my-page/sidebar/PhoneSettingsPage";
+import { PushNotificationSettingsPage } from "../pages/my-page/sidebar/PushNotificationSettingsPage";
 import { TermsPage } from "../pages/my-page/sidebar/TermsPage";
 import { OnboardingPage } from "../pages/onboarding/OnboardingPage";
 import { PortfolioDetailPage } from "../pages/portfolio/PortfolioDetailPage";
@@ -264,8 +265,16 @@ export const router = createBrowserRouter([
                                         element: <TermsPage/>
                                     },
                                     {
+                                        path: "push-notifications",
+                                        element: <PushNotificationSettingsPage />
+                                    },
+                                    {
                                         path: "install-guide",
                                         element: <NotificationGuidePage mode="install" />
+                                    },
+                                    {
+                                        path: "notification-guide",
+                                        element: <NotificationGuidePage mode="notifications" />
                                     }
                                 ]
                             },

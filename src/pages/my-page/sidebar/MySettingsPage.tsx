@@ -1,4 +1,3 @@
-import { IoMdPhonePortrait } from "react-icons/io";
 import { useNavigate } from "react-router-dom";
 import { HeaderLayout } from "../../../layouts/HeaderLayout";
 import { MainHeader } from "../../../layouts/headers/MainHeader";
@@ -65,10 +64,10 @@ export const MySettingsPage = () => {
             onClick: () => navigate('terms')
         },
         {
-            id: 'install-guide',
-            label: '앱 설치 방법',
-            icon: <IoMdPhonePortrait aria-hidden="true" className="size-5 text-gray-750" />,
-            onClick: () => navigate('install-guide'),
+            id: 'push-notifications',
+            label: '푸시 알림',
+            icon: <Icon name="bell_notification" size={22} color="var(--color-gray-750)" />,
+            onClick: () => navigate('push-notifications'),
             showArrow: true,
         },
     ];
