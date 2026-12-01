@@ -1,11 +1,24 @@
 import type {
+    PushNotificationPreferences,
+    PushNotificationPreferencesResponse,
     RegisterFcmTokenRequest,
-    RegisterFcmTokenResponse
+    RegisterFcmTokenResponse,
 } from "../api-types/pushApiTypes";
 import { axiosInstance } from "./axiosInstance";
 
-// 1. FCM Token, FID 등록 API [POST] (/api/notifications/push/tokens)
-export const registerFcmToken = async (data: RegisterFcmTokenRequest): Promise<RegisterFcmTokenResponse> => {
-    const response = await axiosInstance.post("/api/notifications/push/tokens", data);
+const pushPreferencesPath = "/api/me/notification-preferences";
+
+export const getPushNotificationPreferences = async (signal?: AbortSignal) => {
+    const response = await axiosInstance.get<PushNotificationPreferencesResponse>(pushPreferencesPath, { signal });
+    return response.data;
+};
+
+export const updatePushNotificationPreferences = async (data: PushNotificationPreferences) => {
+    const response = await axiosInstance.patch<PushNotificationPreferencesResponse>(pushPreferencesPath, data);
+    return response.data;
+};
+
+export const registerFcmToken = async (data: RegisterFcmTokenRequest) => {
+    const response = await axiosInstance.post<RegisterFcmTokenResponse>("/api/notifications/push/tokens", data);
     return response.data;
 };

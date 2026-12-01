@@ -56,9 +56,8 @@ export const useFcmToken = () => {
                 
                 if (userId) {
                     await registerFcmToken({
-                        userId: Number(userId),
                         deviceId,
-                        platform: "ANDROID",
+                        platform: "WEB",
                         token: fcmToken
                     });
                     console.log("FCM 토큰 서버 등록/갱신 완료");
