@@ -34,4 +34,15 @@ export const getFirebaseMessaging = () => {
 // 설치 (FID 발급용) 객체
 export const installations = getInstallations(app);
 
+let workerRegistration: Promise<ServiceWorkerRegistration> | undefined;
+
+// 앱 시작과 토큰 발급에서 같은 서비스 워커 등록을 사용 (실패하면 재시도 가능)
+export const registerFirebaseMessagingWorker = () => {
+  workerRegistration ??= navigator.serviceWorker.register('/firebase-messaging-sw.js').catch((error: unknown) => {
+    workerRegistration = undefined;
+    throw error;
+  });
+  return workerRegistration;
+};
+
 export default app;

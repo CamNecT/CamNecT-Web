@@ -33,6 +33,8 @@ import type {
   CommunityUploadPresignRequest,
   CommunityUploadPresignResponse,
   CommunityCommentCursorPage,
+  CommunityTagSuggestion,
+  CommunityTagSuggestionBody,
 } from "../api-types/communityApiTypes";
 
 const DEFAULT_TAB = "ALL";
@@ -91,6 +93,20 @@ export const createCommunityPost = async (data: {
     "/api/community/posts",
     data.body,
     { params: data.params },
+  );
+
+  return response.data;
+};
+
+export const getCommunityTagSuggestions = async (
+  body: CommunityTagSuggestionBody,
+  signal: AbortSignal,
+) => {
+  const response = await axiosInstance.post<ApiResponse<CommunityTagSuggestion[]>>(
+    "/api/community/posts/tag-suggestions",
+    body,
+    // 이미지 추천은 스토리지 읽기와 OCR을 모두 기다려야 한다.
+    { signal, timeout: body.imageKey ? 55_000 : undefined },
   );
 
   return response.data;
@@ -244,11 +260,12 @@ export const updateCommunityPost = async (data: {
 export const postCommunityUploadPresign = async (data: {
   params: { userId: number | string };
   body: CommunityUploadPresignRequest;
+  signal?: AbortSignal;
 }) => {
   const response = await axiosInstance.post<ApiResponse<CommunityUploadPresignResponse>>(
     "/api/community/posts/uploads/presign",
     data.body,
-    { params: data.params },
+    { params: data.params, signal: data.signal },
   );
 
   return response.data;

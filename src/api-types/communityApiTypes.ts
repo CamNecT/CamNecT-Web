@@ -129,6 +129,16 @@ export type CreateCommunityPostResult = {
   postId: number;
 };
 
+export type CommunityTagSuggestionBody = Pick<CreateCommunityPostBody, "boardCode" | "title" | "content"> & {
+  imageKey?: string;
+};
+
+export type CommunityTagSuggestion = {
+  id: number;
+  name: string;
+  evidence: string;
+};
+
 export type PostReactionParams = {
   userId: number | string;
 };

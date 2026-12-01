@@ -2,7 +2,7 @@ import { useState } from "react";
 import { HeaderLayout } from "../../layouts/HeaderLayout";
 import { MainHeader } from "../../layouts/headers/MainHeader";
 import PopUp from "../../components/Pop-up";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import defaultProfileImg from "../../assets/image/defaultProfileImg.png"
 import { useAuthStore } from "../../store/useAuthStore";
 import { getFollowers, getFollowings } from "../../api/profileApi";
@@ -25,7 +25,11 @@ export const FollowerPage = () => {
     const authUser = useAuthStore(state => state.user);
     const userId = authUser?.id ? parseInt(authUser.id) : null;
     
-    const [activeTab, setActiveTab] = useState<TabType>("follower");
+    const location = useLocation();
+    // 마이페이지에서 누른 항목(팔로잉/팔로워)의 탭으로 시작
+    const [activeTab, setActiveTab] = useState<TabType>(
+        location.state?.tab === "following" ? "following" : "follower"
+    );
     const [searchQuery, setSearchQuery] = useState("");
 
     //팔로워 목록 조회

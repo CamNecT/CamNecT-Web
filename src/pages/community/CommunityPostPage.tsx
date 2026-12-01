@@ -446,8 +446,8 @@ const CommunityPostView = () => {
 
   const communityErrorPopUpConfig: PopUpConfig | null = errorPopup
     ? {
-        type: 'error',
         ...errorPopup,
+        type: errorPopup.type ?? 'error',
         onClick: () => {
           closeCommunityError();
           // 서버·연결 오류는 상세 화면에 남겨 사용자가 직접 다시 시도할 수 있게 한다.
