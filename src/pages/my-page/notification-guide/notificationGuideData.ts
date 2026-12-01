@@ -100,8 +100,7 @@ export const notificationGuides: Record<NotificationGuideMode, NotificationGuide
                 id: 'android-chrome',
                 title: '안드로이드 · Chrome',
                 subtitle: '브라우저 탭',
-                paths: [{ steps: [{ icon: 'chromeMenu' }, '사이트 제어', '권한', '알림', '허용'] }],
-                note: '‘사이트 제어’가 없으면 주소 표시줄 왼쪽의 페이지 정보를 여세요.',
+                paths: [{ steps: [{ icon: 'chromeMenu' }, '설정', '사이트 설정', '알림', '캠넥트 주소', '허용'] }],
             },
             {
                 id: 'android-chrome-app',
@@ -114,10 +113,7 @@ export const notificationGuides: Record<NotificationGuideMode, NotificationGuide
                 id: 'desktop-chrome',
                 title: 'PC · Chrome',
                 subtitle: '브라우저 탭 · Windows·Mac',
-                paths: [
-                    { steps: [{ icon: 'siteInfo', text: '주소 표시줄 왼쪽' }, '‘알림’ 켜기'] },
-                    { hint: '알림 항목이 없으면', steps: ['사이트 설정', '알림', '허용'] },
-                ],
+                paths: [{ steps: [{ icon: 'chromeMenu' }, '설정', '개인정보 보호 및 보안', '사이트 설정', '알림', '캠넥트 주소', '허용'] }],
             },
             {
                 id: 'desktop-chrome-app',
