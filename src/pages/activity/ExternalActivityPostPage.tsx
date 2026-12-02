@@ -18,6 +18,7 @@ import SaveToggle from '../../layouts/BottomChat/components/SaveToggle';
 import { HeaderLayout } from '../../layouts/HeaderLayout';
 import { useAuthStore } from '../../store/useAuthStore';
 import { formatOnlyDate } from '../../utils/formatDate';
+import { useRecordActivityView } from './hooks/useRecordActivityView';
 import { mapDetailToActivityPost, mapRecruitmentItemToTeamRecruitPost } from './utils/activityMapper';
 import type { TeamRecruitPost } from '../../types/activityPage/activityPageTypes';
 
@@ -92,6 +93,9 @@ export const ExternalActivityPostPage = () => {
     enabled: !!activityId,
   });
 
+  // 로그인 사용자가 상세 화면을 열 때 조회수 1회 집계
+  useRecordActivityView(activityId, !isGuest);
+
   const { data: tagData } = useQuery({
       queryKey: ['tags', 'DEFAULT'],
       queryFn: () => getTags('DEFAULT'),
@@ -150,8 +154,11 @@ export const ExternalActivityPostPage = () => {
     },
 
     onError: (_err, _vars, ctx) => {
+      // 캐시 전체가 아니라 북마크 상태만 되돌림 (그사이 바뀐 모집 상태 등은 유지)
       if (ctx?.prev) {
-        queryClient.setQueryData(['activityDetail', activityId], ctx.prev);
+        queryClient.setQueryData<ActivityDetailResponse>(['activityDetail', activityId], (current) =>
+          current ? { ...current, data: { ...current.data, isBookmarked: ctx.prev!.data.isBookmarked } } : current,
+        );
       }
     },
 
@@ -348,14 +355,22 @@ export const ExternalActivityPostPage = () => {
                         </span>
 
                         {/* 주최자 정보 */}
-                        <div className='flex items-center'>
-                            <span className='text-r-18 text-gray-750 pr-[5px]'>
+                        <div className='flex items-center gap-[5px]'>
+                            <span className='text-r-18 text-gray-750 pr-[3px]'>
                                 {selectedPost.organizer || '주최자 정보 없음'}
                             </span>
-                            <Icon name='bookmark_stroke' className='w-[15px] h-[15px]'/>
-                            <span className='text-r-12 text-gray-650'>
-                                {selectedPost.saveCount}
-                            </span>
+                            <div className='flex gap-[2px]'>
+                                <Icon name='visible' className='w-[15px] h-[15px]'/>
+                                <span className='text-r-12 text-gray-650'>
+                                    {selectedPost.viewCount}
+                                </span>
+                            </div>
+                            <div className='flex gap-[2px]'>
+                                <Icon name='bookmark_stroke' className='w-[15px] h-[15px]'/>
+                                <span className='text-r-12 text-gray-650'>
+                                    {selectedPost.saveCount}
+                                </span>
+                            </div>
                         </div>
                     </div>
 
