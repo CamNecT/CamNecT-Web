@@ -52,7 +52,6 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
                                 onClick={() => {
                                     //내역 페이지의 뒤로가기가 마이페이지로 돌아오도록 진입 경로 전달
                                     navigate("/shop/history", { state: { from: "mypage" } });
-                                    onClose();
                                 }}
                                 aria-label="포인트 내역 보기"
                                 className="flex w-full items-center justify-between"
