@@ -7,6 +7,8 @@ export type AlumniProfile = {
     studentId: string;
   };
   profileImage?: string;
+  // "14시간 전"처럼 변환된 마지막 접속 문구. 빈 문자열이거나 없으면 화면에서 숨긴다.
+  lastAccessLabel?: string;
   privacy: {
     showFollowStats: boolean;
     showPortfolio: boolean;
