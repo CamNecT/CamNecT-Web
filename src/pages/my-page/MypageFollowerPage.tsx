@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { HeaderLayout } from "../../layouts/HeaderLayout";
 import { MainHeader } from "../../layouts/headers/MainHeader";
+import { EmptyState } from "../../components/EmptyState";
 import PopUp from "../../components/Pop-up";
 import { useLocation, useNavigate } from "react-router-dom";
 import defaultProfileImg from "../../assets/image/defaultProfileImg.png"
@@ -125,14 +126,14 @@ export const FollowerPage = () => {
                 {/* 팔로워/팔로잉 리스트 */}
                 <div className="flex-1 overflow-y-auto">
                     {filteredList.length === 0 ? (
-                        <div className="flex items-center justify-center py-[20px] h-full text-r-14 text-gray-650">
-                            {searchQuery 
-                                ? "검색 결과가 없습니다" 
-                                : activeTab === "follower" 
-                                    ? "팔로워가 없습니다" 
+                        <EmptyState
+                            message={searchQuery
+                                ? "검색 결과가 없습니다"
+                                : activeTab === "follower"
+                                    ? "팔로워가 없습니다"
                                     : "팔로잉이 없습니다"
                             }
-                        </div>
+                        />
                     ) : (
                         <div className="w-full flex flex-col">
                             {filteredList.map((user) => (

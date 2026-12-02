@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { requestAdminVerificationList } from "../../api/auth";
+import { EmptyState } from "../../components/EmptyState";
 import PopUp from "../../components/Pop-up";
 import { AdminFullLayout } from "../../layouts/AdminFullLayout";
 import { MainHeader } from "../../layouts/headers/MainHeader";
@@ -68,11 +69,7 @@ export const AdminVerificationList = () => {
         const sortedDates = Object.keys(groupedByDate).sort((a, b) => b.localeCompare(a));
 
         if (filteredData.length === 0) {
-            return (
-                <div className="flex justify-center items-center h-40 text-gray-400 text-m-14">
-                    해당 내역이 없습니다.
-                </div>
-            );
+            return verificationList && !isError ? <EmptyState message="해당 내역이 없습니다." /> : null;
         }
 
         return (
