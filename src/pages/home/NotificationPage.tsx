@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { viewChatRequestDetail, viewChatRoomDetail } from '../../api/chat';
+import { viewChatRequestDetail, viewChatRequestList, viewChatRoomDetail } from '../../api/chat';
 import { axiosInstance } from '../../api/axiosInstance';
 import { viewGifticonProduct } from '../../api/gifticon';
 import {
@@ -10,6 +10,7 @@ import {
   requestNotifications,
 } from '../../api/notifications';
 import type { ApiResponse, CommunityPostCommentResponse } from '../../api-types/communityApiTypes';
+import type { NotificationListResponse } from '../../api-types/notificationApiTypes';
 import { EmptyState } from '../../components/EmptyState';
 import PopUp from '../../components/Pop-up';
 import { getRequestErrorKind } from '../../components/requestErrorPopup';
@@ -150,6 +151,29 @@ const isSameOriginDestination = (destination: string) => {
   } catch {
     return false;
   }
+};
+
+const getCoffeeChatRequestId = (notification: NotificationItem) => {
+  if (notification.type !== 'coffeeChatRequest') return null;
+
+  const { requestId, link } = notification;
+  if (requestId && Number.isSafeInteger(requestId) && requestId > 0) return requestId;
+  if (!link || !isSameOriginDestination(link)) return null;
+  const linkedId = getPathId(getDestinationPathname(link), /^\/chat\/requests\/(\d+)$/);
+  return linkedId && Number.isSafeInteger(linkedId) ? linkedId : null;
+};
+
+const applyReadIds = (response: NotificationListResponse, readIds: ReadonlySet<string>) => {
+  const { items } = response.data;
+  if (!items.some((item) => !item.read && readIds.has(String(item.id)))) return response;
+
+  return {
+    ...response,
+    data: {
+      ...response.data,
+      items: items.map((item) => readIds.has(String(item.id)) ? { ...item, read: true } : item),
+    },
+  };
 };
 
 const getDestinationSearchParams = (destination: string) => {
@@ -422,30 +446,102 @@ export const NotificationPage = () => {
   const [dismissedErrorAt, setDismissedErrorAt] = useState<number | null>(null);
   const [hasDismissedEntryError, setHasDismissedEntryError] = useState(false);
   const [pendingListAction, setPendingListAction] = useState(0);
-  // 개별 읽음과 전체 읽음이 겹치면 실패 복구가 다른 요청의 결과를 덮어쓸 수 있다.
+  // 직접 실행한 읽음 작업은 한 번에 하나만 진행한다.
   const pendingActionRef = useRef(false);
+  const attemptedAutoReadIds = useRef(new Set<string>());
+  const [pendingReadId, setPendingReadId] = useState<string | null>(null);
   const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
   const userId = useAuthStore((state) => state.user?.id);
   const userIdParam = resolveUserIdParam(userId);
   const hasValidUserId = userIdParam !== null;
   const items = useNotificationStore((state) => state.items);
   const markAsRead = useNotificationStore((state) => state.markAsRead);
-  const markAsUnread = useNotificationStore((state) => state.markAsUnread);
   const setItems = useNotificationStore((state) => state.setItems);
 
-  const notificationsQueryKey = ['notifications', userIdParam];
-  const { data: notificationResponse, error: notificationError, errorUpdatedAt, isLoading, isLoadingError, isFetching, refetch } = useQuery({
+  const notificationsQueryKey = useMemo(() => ['notifications', userIdParam], [userIdParam]);
+  const { data: notificationResponse, dataUpdatedAt, error: notificationError, errorUpdatedAt, isLoading, isLoadingError, isFetching, refetch } = useQuery({
     queryKey: notificationsQueryKey,
-    queryFn: () => requestNotifications({ userId: userIdParam as string | number, size: 20 }),
+    queryFn: async () => {
+      const response = await requestNotifications({ userId: userIdParam as string | number, size: 20 });
+      const cached = queryClient.getQueryData<NotificationListResponse>(notificationsQueryKey);
+      // 읽음 처리 전에 시작된 목록 응답이 도착해도 이미 저장된 읽음 상태를 유지한다.
+      const readIds = new Set(cached?.data.items.filter((item) => item.read).map((item) => String(item.id)));
+      return applyReadIds(response, readIds);
+    },
     enabled: hasValidUserId,
     staleTime: 30 * 1000,
   });
 
+  const mappedItems = useMemo(() => mapNotificationResponseToItems(notificationResponse), [notificationResponse]);
+  const hasCoffeeChatRequests = mappedItems.some((item) => getCoffeeChatRequestId(item) !== null);
+  const { data: waitingRequestIds, isLoading: isCheckingCoffeeChatRequests, isPlaceholderData } = useQuery({
+    queryKey: ['notificationCoffeeChatRequests', userIdParam, dataUpdatedAt],
+    queryFn: async () => {
+      const response = await viewChatRequestList({ userId: Number(userIdParam), type: 'COFFEE_CHAT' });
+      return new Set(response.data.chatRequestList.map((request) => request.requestId));
+    },
+    enabled: hasValidUserId && hasCoffeeChatRequests,
+    // 목록을 갱신하는 동안 이미 표시한 대기 요청이 깜빡이지 않게 한다.
+    placeholderData: (previous, query) => query?.queryKey[1] === userIdParam ? previous : undefined,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+  const isWaitingForCoffeeChatCheck = hasCoffeeChatRequests && isCheckingCoffeeChatRequests;
+  const visibleItems = items.filter((item) => {
+    const requestId = getCoffeeChatRequestId(item);
+    if (requestId === null) return true;
+    if (isWaitingForCoffeeChatCheck) return false;
+    return waitingRequestIds?.has(requestId) ?? true;
+  });
+
   useEffect(() => {
     if (!notificationResponse) return;
-    const mappedItems = mapNotificationResponseToItems(notificationResponse);
     setItems(mappedItems);
-  }, [notificationResponse, setItems]);
+  }, [notificationResponse, mappedItems, setItems]);
+
+  const confirmNotificationsRead = useCallback((ids: ReadonlySet<string>) => {
+    const cachedList = queryClient.getQueryState<NotificationListResponse>(notificationsQueryKey);
+    if (!cachedList?.data) return;
+
+    // 목록 조회 시각을 유지해 읽음 반영만으로 대기 목록을 다시 요청하지 않는다.
+    const updatedList = applyReadIds(cachedList.data, ids);
+    if (updatedList !== cachedList.data) {
+      queryClient.setQueryData(notificationsQueryKey, updatedList, { updatedAt: cachedList.dataUpdatedAt });
+    }
+    if (resolveUserIdParam(useAuthStore.getState().user?.id) === userIdParam) {
+      markAsRead(ids);
+    }
+  }, [markAsRead, notificationsQueryKey, queryClient, userIdParam]);
+
+  const autoReadKey = ['notificationAutoRead', userIdParam];
+  const pendingAutoReads = useIsMutating({ mutationKey: autoReadKey, exact: true });
+  const { mutate: autoReadNotifications } = useMutation({
+    mutationKey: autoReadKey,
+    mutationFn: async ({ userId, ids }: { userId: string | number; ids: string[] }) => {
+      const results = await Promise.allSettled(ids.map((id) => requestNotificationRead({ userId, id })));
+      return new Set(ids.filter((_, index) => results[index].status === 'fulfilled'));
+    },
+    onSuccess: (readIds, { userId }) => {
+      if (readIds.size === 0) return;
+      confirmNotificationsRead(readIds);
+      void queryClient.invalidateQueries({ queryKey: ['notificationsUnreadCount', userId] });
+    },
+  });
+
+  useEffect(() => {
+    if (userIdParam === null || !waitingRequestIds || isPlaceholderData || isFetching || pendingAutoReads) return;
+
+    const attempted = attemptedAutoReadIds.current;
+    const unreadIds = mappedItems.filter((item) => {
+      const requestId = getCoffeeChatRequestId(item);
+      return requestId !== null && !waitingRequestIds.has(requestId) && !item.isRead && !attempted.has(item.id);
+    }).map((item) => item.id);
+    if (unreadIds.length === 0) return;
+
+    unreadIds.forEach((id) => attempted.add(id));
+    autoReadNotifications({ userId: userIdParam, ids: unreadIds });
+  }, [autoReadNotifications, isFetching, isPlaceholderData, mappedItems, pendingAutoReads, userIdParam, waitingRequestIds]);
 
   const queryErrorConfig = useMemo(() => {
     if (pendingListAction || dismissedErrorAt === errorUpdatedAt) return null;
@@ -494,22 +590,24 @@ export const NotificationPage = () => {
       setPopUpConfig(null);
       const destination = resolveNotificationDestination(notification);
 
-      // 개별 알림은 낙관적으로 읽음 처리하고, API 실패 시 원래 상태로 되돌린다.
+      // 저장 중에는 화면에만 읽음을 반영한다.
       if (!notification.isRead && hasValidUserId) {
-        markAsRead(notification.id);
+        setPendingReadId(notification.id);
 
         try {
           await requestNotificationRead({
             userId: userIdParam as string | number,
             id: notification.id,
           });
+          confirmNotificationsRead(new Set([notification.id]));
           didMarkAsRead = true;
         } catch (error) {
-          markAsUnread(notification.id);
-          // 오프라인에서도 읽음 상태는 복구하고, 중복 팝업만 생략한다.
+          // 오프라인 안내는 전역 배너에 맡긴다.
           if (shouldSkipLocalErrorUI(error, navigator.onLine)) return;
           setPopUpConfig(getNotificationErrorPopupConfig(error, 'read', true));
           return;
+        } finally {
+          setPendingReadId(null);
         }
       }
 
@@ -550,18 +648,17 @@ export const NotificationPage = () => {
     pendingActionRef.current = true;
     setIsMarkingAllRead(true);
 
-    // 전체 읽음도 즉시 화면에 반영하되, read-all API 실패 시 이전 목록을 복구한다.
-    const previousItems = items;
-    setItems(items.map((item) => ({ ...item, isRead: true })));
+    // 진행 상태는 화면에만 반영해 실패해도 동시에 저장된 자동 읽음을 보존한다.
+    const unreadIds = new Set(items.filter((item) => !item.isRead).map((item) => item.id));
 
     try {
       await requestNotificationReadAll({
         userId: userIdParam as string | number,
       });
 
+      confirmNotificationsRead(unreadIds);
       void refreshReadNotifications();
     } catch (error) {
-      setItems(previousItems);
       if (!shouldSkipLocalErrorUI(error, navigator.onLine)) {
         setPopUpConfig(getNotificationErrorPopupConfig(error, 'readAll', true));
       }
@@ -580,7 +677,7 @@ export const NotificationPage = () => {
         <MainHeader
           title="알림"
           rightElement={
-            items.length > 0 ? (
+            visibleItems.length > 0 || hasUnreadNotifications ? (
               <button
                 type="button"
                 className="text-m-16 text-[var(--ColorGray4,#A1A1A1)] disabled:cursor-default disabled:opacity-50"
@@ -608,12 +705,14 @@ export const NotificationPage = () => {
             </button>
           </div>
         )}
-        {items.length > 0 ? (
-          items.map((notification) => (
+        {visibleItems.length > 0 ? (
+          visibleItems.map((notification) => (
             <div
               key={notification.id}
               className={`grid min-h-[70px] w-full grid-cols-[50px_minmax(0,1fr)] items-center gap-[13px] px-[25px] py-[10px] border-t border-[var(--Color_Gray_B,#ECECEC)] last:border-b ${
-                notification.isRead ? 'bg-white' : 'bg-[var(--ColorSub2,#F2FCF8)]'
+                notification.isRead || isMarkingAllRead || pendingReadId === notification.id
+                  ? 'bg-white'
+                  : 'bg-[var(--ColorSub2,#F2FCF8)]'
               }`}
               role="button"
               tabIndex={0}
@@ -640,7 +739,7 @@ export const NotificationPage = () => {
             </div>
           ))
         ) : (
-          !isLoading && !notificationError && (
+          !isLoading && !isWaitingForCoffeeChatCheck && !notificationError && (
             <EmptyState message="아직 도착한 알림이 없어요" />
           )
         )}
