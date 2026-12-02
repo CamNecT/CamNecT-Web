@@ -202,8 +202,6 @@ const ActivityPostContent = ({
   useEffect(() => {
     loadedRepliesRef.current = loadedReplies;
   }, [loadedReplies]);
-  // 추가 조회 결과를 비운 뒤 늦게 도착한 답글 더보기 응답을 버리기 위한 값 (비울 때마다 증가)
-  const replyGenerationRef = useRef(0);
 
   // 댓글 목록 응답의 루트별 답글 추가 조회 정보
   const serverReplyPages = useMemo(() => {
@@ -229,14 +227,11 @@ const ActivityPostContent = ({
     if (!replyPage?.hasNext || replyPage.nextCursorId === null || loadingReplyParentId !== null) return;
 
     setLoadingReplyParentId(parentCommentId);
-    const generation = replyGenerationRef.current;
     try {
       const response = await getActivityCommentReplies(activityId, parentCommentId, {
         cursorId: replyPage.nextCursorId,
         size: REPLY_PAGE_SIZE,
       });
-      // 응답을 기다리는 동안 추가 조회 결과가 비워졌다면, 이 응답을 붙이면 중간 답글이 빠지므로 무시
-      if (generation !== replyGenerationRef.current) return;
       setLoadedReplies((prev) => ({
         ...prev,
         [parentCommentId]: {
@@ -252,25 +247,9 @@ const ActivityPostContent = ({
     }
   };
 
-  // 작성/수정/삭제 후 댓글 목록을 다시 불러오면 해당 스레드의 추가 조회 결과를 비우고 서버의 replyPages 기준으로 다시 제공
-  const resetLoadedRepliesOf = (commentId: number) => {
-    replyGenerationRef.current += 1;
-    setLoadedReplies((prev) => {
-      const parentId = prev[commentId]
-        ? commentId
-        : Object.keys(prev)
-            .map(Number)
-            .find((id) => prev[id].items.some((reply) => reply.commentId === commentId));
-      if (parentId === undefined) return prev;
-
-      const next = { ...prev };
-      delete next[parentId];
-      return next;
-    });
-  };
-
-  // 답글 수정 후에는 개수나 순서가 바뀌지 않으므로, 펼쳐 둔 답글은 유지하고 수정한 내용만 반영
-  const updateLoadedReplyContent = (commentId: number, content: string) => {
+  // 답글을 수정·삭제해도 개수·순서는 바뀌지 않으므로(삭제한 답글은 서버가 '삭제된 댓글'로 남김),
+  // 펼쳐 둔 답글은 유지하고 해당 답글만 갱신
+  const updateLoadedReply = (commentId: number, patch: Partial<ActivityCommentItem>) => {
     setLoadedReplies((prev) => {
       const parentId = Object.keys(prev)
         .map(Number)
@@ -282,7 +261,7 @@ const ActivityPostContent = ({
         [parentId]: {
           ...prev[parentId],
           items: prev[parentId].items.map((reply) =>
-            reply.commentId === commentId ? { ...reply, content } : reply,
+            reply.commentId === commentId ? { ...reply, ...patch } : reply,
           ),
         },
       };
@@ -301,7 +280,6 @@ const ActivityPostContent = ({
     let knownReplies = [...previewReplies, ...(loadedRepliesRef.current[rootId]?.items ?? [])];
     // 이미 화면에 있으면 추가 조회 없이 종료
     if (knownReplies.some((reply) => reply.commentId === createdId)) return;
-    const generation = replyGenerationRef.current;
 
     setLoadingReplyParentId(rootId);
     try {
@@ -315,7 +293,6 @@ const ActivityPostContent = ({
           cursorId: lastReply.commentId,
           size: REPLY_PAGE_SIZE,
         });
-        if (generation !== replyGenerationRef.current) return;
 
         knownReplies = [...knownReplies, ...response.data.items];
         setLoadedReplies((prev) => ({
@@ -409,7 +386,8 @@ const ActivityPostContent = ({
       try {
         await deleteActivityComment(numericCommentId);
         await refetchComments();
-        resetLoadedRepliesOf(numericCommentId);
+        // 서버 응답과 같게 '삭제된 댓글'(작성자 없음)로 표시
+        updateLoadedReply(numericCommentId, { content: '삭제된 댓글입니다.', author: null });
       } catch (error) {
         showCommunityError(error, 'commentDelete');
       }
@@ -420,7 +398,7 @@ const ActivityPostContent = ({
       try {
         await updateActivityComment(numericCommentId, { content });
         await refetchComments();
-        updateLoadedReplyContent(numericCommentId, content);
+        updateLoadedReply(numericCommentId, { content });
       } catch (error) {
         showCommunityError(error, 'commentUpdate');
       }
