@@ -23,7 +23,12 @@ const resolveStudentId = (studentNo: string | null, yearLevel: number | null) =>
   return "";
 };
 
-type AlumniSearchProfile = AlumniProfile & { hasChat: boolean; lastAccessLabel: string };
+type AlumniSearchProfile = AlumniProfile & { hasChat: boolean };
+
+// 목록·상세 공통: 커뮤니티·알림과 같은 상대 시간 기준(formatTimeAgo)을 쓴다.
+// 값이 없거나 날짜로 읽을 수 없으면 빈 문자열이 되고, 화면에서는 최근 접속 줄을 숨긴다.
+const resolveLastAccessLabel = (lastAccessAt?: string | null) =>
+  lastAccessAt ? formatTimeAgo(lastAccessAt) : "";
 
 export const mapAlumniApiItemToProfile = (item: AlumniApiItem): AlumniSearchProfile => {
   const { userProfile, tagList } = item;
@@ -37,9 +42,7 @@ export const mapAlumniApiItemToProfile = (item: AlumniApiItem): AlumniSearchProf
     id: `alumni-${userIdString}`,
     userId: userIdString,
     hasChat: item.hasChat === true,
-    // 커뮤니티·알림과 같은 상대 시간 기준(formatTimeAgo)을 쓴다.
-    // 값이 없거나 날짜로 읽을 수 없으면 빈 문자열이 되고, 카드에서는 최근 접속 줄을 숨긴다.
-    lastAccessLabel: item.lastAccessAt ? formatTimeAgo(item.lastAccessAt) : "",
+    lastAccessLabel: resolveLastAccessLabel(item.lastAccessAt),
     author: {
       name: resolveName(item),
       major: resolveMajor(userProfile.majorId),
@@ -121,6 +124,7 @@ export const mapAlumniProfileDetailToProfile = (
       studentId: resolveStudentId(detail.basics.studentNo, 0),
     },
     profileImage: toProfileImage(detail.basics.profileImageUrl),
+    lastAccessLabel: resolveLastAccessLabel(detail.lastAccessAt),
     privacy: {
       showFollowStats: detail.basics.isFollowerVisible,
       showPortfolio: true,

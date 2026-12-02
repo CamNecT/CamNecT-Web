@@ -128,6 +128,8 @@ export type AlumniProfileDetail = {
   hasChat: boolean;
   userId: number;
   name: string;
+  // 마지막 접속 시각(ISO 문자열). 목록 API와 같은 이름·위치로 내려온다고 보고 받으며, 없으면 상세 화면에서 숨긴다.
+  lastAccessAt?: string | null;
   basics: AlumniProfileBasics;
   isFollowing: boolean;
   following: number;

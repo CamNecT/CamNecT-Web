@@ -55,6 +55,11 @@ const ProfileOverviewSection = ({
               <div className='text-r-12 text-[color:var(--ColorGray3,#646464)]'>
                 {profile.author.major} {profile.author.studentId}학번
               </div>
+              {profile.lastAccessLabel && (
+                <div className='mt-[4px] text-r-11-hn text-[#C8C8C8]'>
+                  최근 접속 : {profile.lastAccessLabel}
+                </div>
+              )}
             </div>
 
             <FollowButton
