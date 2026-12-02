@@ -3,24 +3,17 @@ import type { NotificationItem } from '../pages/home/notificationData';
 
 type NotificationState = {
   items: NotificationItem[];
-  markAsRead: (id: string) => void;
-  markAsUnread: (id: string) => void;
+  markAsRead: (ids: ReadonlySet<string>) => void;
   setItems: (items: NotificationItem[]) => void;
   reset: () => void; // 로그아웃 시 초기화
 };
 
 export const useNotificationStore = create<NotificationState>((set) => ({
   items: [],
-  markAsRead: (id) =>
+  markAsRead: (ids) =>
     set((state) => ({
       items: state.items.map((item) =>
-        item.id === id ? { ...item, isRead: true } : item,
-      ),
-    })),
-  markAsUnread: (id) =>
-    set((state) => ({
-      items: state.items.map((item) =>
-        item.id === id ? { ...item, isRead: false } : item,
+        !item.isRead && ids.has(item.id) ? { ...item, isRead: true } : item,
       ),
     })),
   setItems: (items) => set({ items }),
