@@ -49,10 +49,10 @@ const ProfileOverviewSection = ({
         <div className='flex min-w-0 flex-1 flex-col [gap:clamp(10px,3.5cqw,14px)]'>
           <div className='flex items-start justify-between [gap:clamp(10px,3.5cqw,14px)]'>
             <div className='flex flex-col'>
-              <div className='text-sb-18 tracking-[-0.04em] text-[color:var(--ColorBlack,#202023)]'>
+              <div className='text-[18px] leading-none font-bold tracking-[-0.72px] text-[color:var(--ColorBlack,#202023)]'>
                 {profile.author.name}
               </div>
-              <div className='text-r-12 text-[color:var(--ColorGray3,#646464)]'>
+              <div className='mt-[6px] text-[12px] leading-none font-normal tracking-[-0.48px] text-[color:var(--ColorGray3,#646464)]'>
                 {profile.author.major} {profile.author.studentId}학번
               </div>
               {profile.lastAccessLabel && (

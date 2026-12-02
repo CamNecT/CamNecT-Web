@@ -254,7 +254,7 @@ const MemberAlumniSearch = () => {
                           </span>
                         </div>
                         {alumni.lastAccessLabel && (
-                          <div className='text-r-12 text-[#C8C8C8]'>
+                          <div className='text-r-12 tracking-[-0.24px] text-[#C8C8C8]'>
                             최근 접속 : {alumni.lastAccessLabel}
                           </div>
                         )}
