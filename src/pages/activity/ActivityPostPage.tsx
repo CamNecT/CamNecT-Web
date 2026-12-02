@@ -1,4 +1,4 @@
-import { Fragment, useState, useMemo } from 'react';
+import { Fragment, useEffect, useRef, useState, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Category from '../../components/Category';
 import BottomSheetIcon from '../../components/BottomSheetModal/Icon';
@@ -33,7 +33,7 @@ import CommentListItem from '../community/components/CommentItem';
 import { useCommentActions } from '../community/hooks/useCommentActions';
 import { mapFlatCommentsToTree } from '../../utils/communityMapper';
 import type { CommentItem } from '../../types/community';
-import type { ActivityCommentItem } from '../../api-types/activityApiTypes';
+import type { ActivityCommentItem, ActivityCommentListResponse } from '../../api-types/activityApiTypes';
 import { useCommunityErrorPopup } from '../community/hooks/useCommunityErrorPopup';
 import GuestLoginModal from '../../components/guest/GuestLoginModal';
 import GuestContentBlur from '../../components/guest/GuestContentBlur';
@@ -197,6 +197,11 @@ const ActivityPostContent = ({
   // 루트 댓글별로 답글 더보기에서 추가 조회한 답글 (댓글 목록은 루트당 답글을 최대 20개까지만 포함)
   const [loadedReplies, setLoadedReplies] = useState<Record<number, LoadedReplyPage>>({});
   const [loadingReplyParentId, setLoadingReplyParentId] = useState<number | null>(null);
+  // 답글 작성 직후 이어서 조회할 때 최신 추가 조회 결과를 읽기 위한 참조
+  const loadedRepliesRef = useRef(loadedReplies);
+  useEffect(() => {
+    loadedRepliesRef.current = loadedReplies;
+  }, [loadedReplies]);
 
   // 댓글 목록 응답의 루트별 답글 추가 조회 정보
   const serverReplyPages = useMemo(() => {
@@ -242,20 +247,70 @@ const ActivityPostContent = ({
     }
   };
 
-  // 작성/수정/삭제 후 댓글 목록을 다시 불러오면 해당 스레드의 추가 조회 결과를 비우고 서버의 replyPages 기준으로 다시 제공
-  const resetLoadedRepliesOf = (commentId: number) => {
+  // 답글을 수정·삭제해도 개수·순서는 바뀌지 않으므로(삭제한 답글은 서버가 '삭제된 댓글'로 남김),
+  // 펼쳐 둔 답글은 유지하고 해당 답글만 갱신
+  const updateLoadedReply = (commentId: number, patch: Partial<ActivityCommentItem>) => {
     setLoadedReplies((prev) => {
-      const parentId = prev[commentId]
-        ? commentId
-        : Object.keys(prev)
-            .map(Number)
-            .find((id) => prev[id].items.some((reply) => reply.commentId === commentId));
+      const parentId = Object.keys(prev)
+        .map(Number)
+        .find((id) => prev[id].items.some((reply) => reply.commentId === commentId));
       if (parentId === undefined) return prev;
 
-      const next = { ...prev };
-      delete next[parentId];
-      return next;
+      return {
+        ...prev,
+        [parentId]: {
+          ...prev[parentId],
+          items: prev[parentId].items.map((reply) =>
+            reply.commentId === commentId ? { ...reply, ...patch } : reply,
+          ),
+        },
+      };
     });
+  };
+
+  // 답글 작성 후 방금 쓴 답글이 보이도록, 화면에 있는 마지막 답글 다음부터 이어서 조회
+  const revealCreatedReply = async (
+    rootId: number,
+    createdId: number,
+    latestPages: ActivityCommentListResponse[],
+  ) => {
+    const previewReplies = latestPages
+      .flatMap((page) => page.data.items)
+      .filter((item) => item.parentCommentId === rootId);
+    let knownReplies = [...previewReplies, ...(loadedRepliesRef.current[rootId]?.items ?? [])];
+    // 이미 화면에 있으면 추가 조회 없이 종료
+    if (knownReplies.some((reply) => reply.commentId === createdId)) return;
+
+    setLoadingReplyParentId(rootId);
+    try {
+      // 그사이 다른 답글이 많이 달린 경우를 고려해 새 답글이 나올 때까지 이어서 조회
+      for (let count = 0; count < 5; count += 1) {
+        if (knownReplies.some((reply) => reply.commentId === createdId)) return;
+        const lastReply = knownReplies[knownReplies.length - 1];
+        if (!lastReply) return;
+
+        const response = await getActivityCommentReplies(activityId, rootId, {
+          cursorId: lastReply.commentId,
+          size: REPLY_PAGE_SIZE,
+        });
+
+        knownReplies = [...knownReplies, ...response.data.items];
+        setLoadedReplies((prev) => ({
+          ...prev,
+          [rootId]: {
+            items: [...(prev[rootId]?.items ?? []), ...response.data.items],
+            nextCursorId: response.data.nextCursorId,
+            hasNext: response.data.hasNext,
+          },
+        }));
+        if (!response.data.hasNext) return;
+      }
+    } catch (error) {
+      // 답글 작성은 이미 성공했으므로 이어서 조회만 실패 안내 (답글 더보기로 다시 볼 수 있음)
+      showCommunityError(error, 'commentList');
+    } finally {
+      setLoadingReplyParentId(null);
+    }
   };
 
   const commentItemsFromApi = useMemo(() => {
@@ -310,12 +365,15 @@ const ActivityPostContent = ({
           numericParentId !== null && Number.isInteger(numericParentId) && numericParentId > 0
             ? numericParentId
             : null;
-        await createActivityComment(activityId, {
+        const created = await createActivityComment(activityId, {
           content,
           parentCommentId: validParentId,
         });
-        await refetchComments();
-        if (validParentId !== null) resetLoadedRepliesOf(validParentId);
+        const { data: latestComments } = await refetchComments();
+        // 펼쳐 둔 답글은 유지하고 방금 쓴 답글을 이어서 조회
+        if (validParentId !== null) {
+          await revealCreatedReply(validParentId, created.data.commentId, latestComments?.pages ?? []);
+        }
         return true;
       } catch (error) {
         showCommunityError(error, 'commentCreate');
@@ -328,7 +386,8 @@ const ActivityPostContent = ({
       try {
         await deleteActivityComment(numericCommentId);
         await refetchComments();
-        resetLoadedRepliesOf(numericCommentId);
+        // 서버 응답과 같게 '삭제된 댓글'(작성자 없음)로 표시
+        updateLoadedReply(numericCommentId, { content: '삭제된 댓글입니다.', author: null });
       } catch (error) {
         showCommunityError(error, 'commentDelete');
       }
@@ -339,7 +398,7 @@ const ActivityPostContent = ({
       try {
         await updateActivityComment(numericCommentId, { content });
         await refetchComments();
-        resetLoadedRepliesOf(numericCommentId);
+        updateLoadedReply(numericCommentId, { content });
       } catch (error) {
         showCommunityError(error, 'commentUpdate');
       }
