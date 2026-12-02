@@ -6,13 +6,11 @@ import { FullLayout } from '../../layouts/FullLayout';
 import { MainHeader } from '../../layouts/headers/MainHeader';
 import ClubTab from './tabs/ClubTab';
 import ExternalTab from './tabs/ExternalTab';
-import JobTab from './tabs/JobTab';
 import StudyTab from './tabs/StudyTab';
 import type { ActivityPostTab } from '../../types/activityPage/activityPageTypes';
 
 const tabItems: TabItem[] = [
   { id: 'external', label: '대외활동' },
-  { id: 'job', label: '취업정보' },
   { id: 'study', label: '스터디' },
   { id: 'club', label: '동아리' },
 ];
@@ -41,9 +39,7 @@ export const ActivityPage = () => {
       return <ClubTab searchQuery={searchQuery} />;
     if (activeTab === 'study')
       return <StudyTab searchQuery={searchQuery} />;
-    if (activeTab === 'external')
-      return <ExternalTab searchQuery={searchQuery} />;
-    return <JobTab searchQuery={searchQuery} />;
+    return <ExternalTab searchQuery={searchQuery} />;
   };
 
   return (
