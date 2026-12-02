@@ -48,7 +48,7 @@ const ProfileOverviewSection = ({
 
         <div className='flex min-w-0 flex-1 flex-col [gap:clamp(10px,3.5cqw,14px)]'>
           <div className='flex items-start justify-between [gap:clamp(10px,3.5cqw,14px)]'>
-            <div className='flex flex-col'>
+            <div className='flex flex-col pt-[7px]'>
               <div className='text-[18px] leading-none font-bold tracking-[-0.72px] text-[color:var(--ColorBlack,#202023)]'>
                 {profile.author.name}
               </div>
@@ -56,7 +56,7 @@ const ProfileOverviewSection = ({
                 {profile.author.major} {profile.author.studentId}학번
               </div>
               {profile.lastAccessLabel && (
-                <div className='mt-[4px] text-r-11-hn text-[#C8C8C8]'>
+                <div className='mt-[4px] text-r-12 tracking-[-0.24px] text-[#C8C8C8]'>
                   최근 접속 : {profile.lastAccessLabel}
                 </div>
               )}
