@@ -1,4 +1,5 @@
 import type {
+    AdminVerificationDetailRequest, AdminVerificationDetailResponse,
     AdminVerificationDownloadUrlRequest, AdminVerificationDownloadUrlResponse,
     AdminVerificationListRequest, AdminVerificationListResponse,
     AdminVerificationProcessRequest, AdminVerificationProcessResponse,
@@ -148,6 +149,13 @@ export const requestAdminVerificationList = async (data: AdminVerificationListRe
 export const requestAdminVerificationDownloadUrl = async (data: AdminVerificationDownloadUrlRequest) => {
     
     const response = await axiosInstance.get<AdminVerificationDownloadUrlResponse>(`/api/admin/verification/documents/${data.submissionId}/download-url`);
+    return response.data;
+}
+
+// 12-1. (관리자) 인증 요청 상세 조회 API [GET] (/api/admin/verification/documents/{submissionId})
+export const requestAdminVerificationDetail = async (data: AdminVerificationDetailRequest) => {
+
+    const response = await axiosInstance.get<AdminVerificationDetailResponse>(`/api/admin/verification/documents/${data.submissionId}`);
     return response.data;
 }
 

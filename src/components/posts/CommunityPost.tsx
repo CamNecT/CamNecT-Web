@@ -81,19 +81,26 @@ export const CommunityPost = ({post}: CommunityPostProps) => {
                             )}
                         </div>
 
-                        <div className='flex items-center gap-[10px] text-r-12 text-gray-650'>
-                            <span className='flex items-center gap-[4px]'>
-                                <Icon name='thumbs_up_stroke' className='h-[12px] w-[12px]' />
-                                {post.likeCount}
-                            </span>
-                            <span className='flex items-center gap-[4px]'>
-                                <Icon name='comment' className='h-[12px] w-[12px]' />
-                                {post.commentCount}
-                            </span>
-                            <span className='flex items-center gap-[4px]'>
-                                <Icon name='bookmark_stroke' className='h-[12px] w-[12px]' />
-                                {post.bookmarkCount}
-                            </span>
+                        {/* 커뮤니티 정보 탭 카드와 같은 메타 구성: 조회수·좋아요·댓글 | 작성 시간 */}
+                        <div className='flex flex-wrap items-center gap-x-[7px] gap-y-[3px] text-r-12 text-gray-650'>
+                            <div className='flex items-center gap-[5px]'>
+                                {post.viewCount !== undefined && (
+                                    <span className='flex items-center gap-[2px]'>
+                                        <Icon name='view' className='h-[15px] w-[15px]' />
+                                        <span className='sr-only'>조회수 </span>
+                                        {post.viewCount}
+                                    </span>
+                                )}
+                                <span className='flex items-center gap-[3px]'>
+                                    <Icon name='thumbs_up_stroke' className='h-[12px] w-[12px]' />
+                                    {post.likeCount}
+                                </span>
+                                <span className='flex items-center gap-[2px]'>
+                                    <Icon name='comment' className='h-[14px] w-[14px]' />
+                                    {post.commentCount}
+                                </span>
+                            </div>
+                            <span className='h-[14px] w-0 border-l border-[var(--ColorGray2,#A1A1A1)]' aria-hidden />
                             <span>{formatTimeAgo(post.createdAt)}</span>
                         </div>
                     </div>
@@ -155,10 +162,9 @@ export const CommunityPost = ({post}: CommunityPostProps) => {
                         </div>
                     </div>
 
-                    <div className='flex items-center gap-[10px] text-r-12 text-gray-650'>
+                    {/* 커뮤니티 질문 탭 카드와 같은 메타 구성: 답변 | 작성 시간 */}
+                    <div className='flex items-center gap-[7px] text-r-12 text-gray-650'>
                         <span>답변 {post.answerCount}</span>
-                        <span className='h-[14px] w-0 border-l border-[var(--ColorGray2,#A1A1A1)]' aria-hidden />
-                        <span>북마크 {post.bookmarkCount}</span>
                         <span className='h-[14px] w-0 border-l border-[var(--ColorGray2,#A1A1A1)]' aria-hidden />
                         <span>{formatTimeAgo(post.createdAt)}</span>
                     </div>

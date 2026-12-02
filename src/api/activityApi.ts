@@ -177,6 +177,11 @@ export const toggleActivityBookmark = async (
   return response.data;
 };
 
+// 대외활동 조회수 증가 [POST] (/api/activity/{activityId}/views)
+export const recordActivityView = async (activityId: number): Promise<void> => {
+  await axiosInstance.post(`/api/activity/${activityId}/views`);
+};
+
 // 동아리/스터디 댓글 목록 조회 [GET] (/api/activity/{activityId}/comments)
 export const getActivityComments = async (
   activityId: number,

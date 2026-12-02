@@ -51,6 +51,7 @@ import { Schedule } from "../pages/schedule/Schedule";
 import { ShopDetailPage } from "../pages/shop/ShopDetailPage";
 import { ShopPointHistoryPage } from "../pages/shop/ShopHistoryPage";
 import { ShopPage } from "../pages/shop/ShopPage";
+import { ShopPointPolicyPage } from "../pages/shop/ShopPointPolicyPage";
 import { AuthGuard } from "./AuthGuard";
 import { AdminGuard } from "./AdminGuard";
 import { AlumniProfileAccessGuard } from "./AlumniProfileAccessGuard";
@@ -421,6 +422,10 @@ export const router = createBrowserRouter([
                             {
                                 path: "history",
                                 element: <ShopPointHistoryPage />,
+                            },
+                            {
+                                path: "policy",
+                                element: <ShopPointPolicyPage />,
                             },
                             {
                                 path: ":productId",

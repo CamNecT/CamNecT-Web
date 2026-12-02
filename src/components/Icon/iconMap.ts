@@ -67,6 +67,9 @@ const figmaIconNames = [
   "favorites_stroke",
   "favorites_fill",
   "visible",
+  // 게시글 조회수 표시용 눈 아이콘. 모양은 visible과 같지만 비밀번호 보기 토글과 용도가 달라
+  // 한쪽 디자인이 바뀌어도 다른 쪽에 영향이 없도록 별도 이름으로 분리한다.
+  "view",
   "bookmark_stroke",
   "bookmark_fill",
   "comment",
@@ -78,6 +81,7 @@ const figmaIconNames = [
   "bell_notification",
   "error_circle",
   "error_circle_stroke",
+  "info_circle",
   "send_failed",
 ] as const;
 

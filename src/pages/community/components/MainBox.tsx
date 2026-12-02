@@ -110,13 +110,22 @@ const MainBox = ({ post }: MainBoxProps) => {
         </div>
 
         <div className='flex items-center justify-between text-r-12' style={{ color: 'var(--ColorGray3, #646464)' }}>
-          <div className='flex items-center' style={{ gap: '10px' }}>
-            <span className='flex items-center gap-[4px]'>
+          {/* 상세 화면 메타와 같은 순서·크기: 조회수(15px)·좋아요(12px)·댓글(14px)
+              카드 폭이 넓어 상세(5px)보다 항목 간격을 조금 넓게 둔다. */}
+          <div className='flex items-center gap-[8px]'>
+            {post.views !== undefined && (
+              <span className='flex items-center gap-[2px]'>
+                <Icon name='view' className='h-[15px] w-[15px]' />
+                <span className='sr-only'>조회수 </span>
+                {post.views}
+              </span>
+            )}
+            <span className='flex items-center gap-[3px]'>
               <Icon name='thumbs_up_stroke' className='h-[12px] w-[12px]' />
               {post.likes}
             </span>
-            <span className='flex items-center gap-[4px]'>
-              <Icon name='comment' className='h-[12px] w-[12px]' />
+            <span className='flex items-center gap-[2px]'>
+              <Icon name='comment' className='h-[14px] w-[14px]' />
               {post.comments}
             </span>
           </div>

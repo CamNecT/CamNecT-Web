@@ -1,7 +1,8 @@
-import { Fragment, useState, useMemo } from 'react';
+import { Fragment, useEffect, useRef, useState, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Category from '../../components/Category';
 import BottomSheetIcon from '../../components/BottomSheetModal/Icon';
+import Icon from '../../components/Icon';
 import PopUp from '../../components/Pop-up';
 import BottomSheetModal from '../../components/BottomSheetModal/BottomSheetModal';
 import { HeaderLayout } from '../../layouts/HeaderLayout';
@@ -23,6 +24,7 @@ import {
   updateActivityComment,
 } from '../../api/activityApi';
 import { mapDetailToActivityPost } from './utils/activityMapper';
+import { useRecordActivityView } from './hooks/useRecordActivityView';
 import defaultProfileImg from "../../assets/image/defaultProfileImg.png"
 import ImagePopUp from '../../components/ImagePopUp';
 import { LinkifiedText } from '../../components/LinkifiedText';
@@ -33,7 +35,7 @@ import CommentListItem from '../community/components/CommentItem';
 import { useCommentActions } from '../community/hooks/useCommentActions';
 import { mapFlatCommentsToTree } from '../../utils/communityMapper';
 import type { CommentItem } from '../../types/community';
-import type { ActivityCommentItem } from '../../api-types/activityApiTypes';
+import type { ActivityCommentItem, ActivityCommentListResponse } from '../../api-types/activityApiTypes';
 import { useCommunityErrorPopup } from '../community/hooks/useCommunityErrorPopup';
 import GuestLoginModal from '../../components/guest/GuestLoginModal';
 import GuestContentBlur from '../../components/guest/GuestContentBlur';
@@ -73,6 +75,9 @@ const ActivityPostPage = () => {
     queryFn: () => getActivityDetail(userId, activityId!),
     enabled: !!activityId,
   });
+
+  // 로그인 사용자가 상세 화면을 열 때 조회수 1회 집계
+  useRecordActivityView(activityId, userId !== null);
 
   const { data: tagData } = useQuery({
     queryKey: ['tags', 'DEFAULT'],
@@ -197,6 +202,11 @@ const ActivityPostContent = ({
   // 루트 댓글별로 답글 더보기에서 추가 조회한 답글 (댓글 목록은 루트당 답글을 최대 20개까지만 포함)
   const [loadedReplies, setLoadedReplies] = useState<Record<number, LoadedReplyPage>>({});
   const [loadingReplyParentId, setLoadingReplyParentId] = useState<number | null>(null);
+  // 답글 작성 직후 이어서 조회할 때 최신 추가 조회 결과를 읽기 위한 참조
+  const loadedRepliesRef = useRef(loadedReplies);
+  useEffect(() => {
+    loadedRepliesRef.current = loadedReplies;
+  }, [loadedReplies]);
 
   // 댓글 목록 응답의 루트별 답글 추가 조회 정보
   const serverReplyPages = useMemo(() => {
@@ -242,20 +252,70 @@ const ActivityPostContent = ({
     }
   };
 
-  // 작성/수정/삭제 후 댓글 목록을 다시 불러오면 해당 스레드의 추가 조회 결과를 비우고 서버의 replyPages 기준으로 다시 제공
-  const resetLoadedRepliesOf = (commentId: number) => {
+  // 답글을 수정·삭제해도 개수·순서는 바뀌지 않으므로(삭제한 답글은 서버가 '삭제된 댓글'로 남김),
+  // 펼쳐 둔 답글은 유지하고 해당 답글만 갱신
+  const updateLoadedReply = (commentId: number, patch: Partial<ActivityCommentItem>) => {
     setLoadedReplies((prev) => {
-      const parentId = prev[commentId]
-        ? commentId
-        : Object.keys(prev)
-            .map(Number)
-            .find((id) => prev[id].items.some((reply) => reply.commentId === commentId));
+      const parentId = Object.keys(prev)
+        .map(Number)
+        .find((id) => prev[id].items.some((reply) => reply.commentId === commentId));
       if (parentId === undefined) return prev;
 
-      const next = { ...prev };
-      delete next[parentId];
-      return next;
+      return {
+        ...prev,
+        [parentId]: {
+          ...prev[parentId],
+          items: prev[parentId].items.map((reply) =>
+            reply.commentId === commentId ? { ...reply, ...patch } : reply,
+          ),
+        },
+      };
     });
+  };
+
+  // 답글 작성 후 방금 쓴 답글이 보이도록, 화면에 있는 마지막 답글 다음부터 이어서 조회
+  const revealCreatedReply = async (
+    rootId: number,
+    createdId: number,
+    latestPages: ActivityCommentListResponse[],
+  ) => {
+    const previewReplies = latestPages
+      .flatMap((page) => page.data.items)
+      .filter((item) => item.parentCommentId === rootId);
+    let knownReplies = [...previewReplies, ...(loadedRepliesRef.current[rootId]?.items ?? [])];
+    // 이미 화면에 있으면 추가 조회 없이 종료
+    if (knownReplies.some((reply) => reply.commentId === createdId)) return;
+
+    setLoadingReplyParentId(rootId);
+    try {
+      // 그사이 다른 답글이 많이 달린 경우를 고려해 새 답글이 나올 때까지 이어서 조회
+      for (let count = 0; count < 5; count += 1) {
+        if (knownReplies.some((reply) => reply.commentId === createdId)) return;
+        const lastReply = knownReplies[knownReplies.length - 1];
+        if (!lastReply) return;
+
+        const response = await getActivityCommentReplies(activityId, rootId, {
+          cursorId: lastReply.commentId,
+          size: REPLY_PAGE_SIZE,
+        });
+
+        knownReplies = [...knownReplies, ...response.data.items];
+        setLoadedReplies((prev) => ({
+          ...prev,
+          [rootId]: {
+            items: [...(prev[rootId]?.items ?? []), ...response.data.items],
+            nextCursorId: response.data.nextCursorId,
+            hasNext: response.data.hasNext,
+          },
+        }));
+        if (!response.data.hasNext) return;
+      }
+    } catch (error) {
+      // 답글 작성은 이미 성공했으므로 이어서 조회만 실패 안내 (답글 더보기로 다시 볼 수 있음)
+      showCommunityError(error, 'commentList');
+    } finally {
+      setLoadingReplyParentId(null);
+    }
   };
 
   const commentItemsFromApi = useMemo(() => {
@@ -277,11 +337,15 @@ const ActivityPostContent = ({
     [commentItemsFromApi],
   );
 
+  // 댓글 수: 댓글 목록 응답의 전체 개수(모든 페이지 기준)를 우선 사용
+  // 댓글 작성/삭제 후 목록을 다시 불러오면 다른 사용자가 단 댓글까지 함께 반영됨
+  const lastCommentPage = commentPages?.pages[commentPages.pages.length - 1];
+  const totalCommentCount = lastCommentPage?.data.totalCommentCount ?? selectedPost.commentCount;
+
   const {
     isSubmittingComment,
     commentContent,
     setCommentContent,
-    commentCount,
     sortedComments,
     editingCommentId,
     editingCommentContent,
@@ -310,12 +374,15 @@ const ActivityPostContent = ({
           numericParentId !== null && Number.isInteger(numericParentId) && numericParentId > 0
             ? numericParentId
             : null;
-        await createActivityComment(activityId, {
+        const created = await createActivityComment(activityId, {
           content,
           parentCommentId: validParentId,
         });
-        await refetchComments();
-        if (validParentId !== null) resetLoadedRepliesOf(validParentId);
+        const { data: latestComments } = await refetchComments();
+        // 펼쳐 둔 답글은 유지하고 방금 쓴 답글을 이어서 조회
+        if (validParentId !== null) {
+          await revealCreatedReply(validParentId, created.data.commentId, latestComments?.pages ?? []);
+        }
         return true;
       } catch (error) {
         showCommunityError(error, 'commentCreate');
@@ -328,7 +395,8 @@ const ActivityPostContent = ({
       try {
         await deleteActivityComment(numericCommentId);
         await refetchComments();
-        resetLoadedRepliesOf(numericCommentId);
+        // 서버 응답과 같게 '삭제된 댓글'(작성자 없음)로 표시
+        updateLoadedReply(numericCommentId, { content: '삭제된 댓글입니다.', author: null });
       } catch (error) {
         showCommunityError(error, 'commentDelete');
       }
@@ -339,7 +407,7 @@ const ActivityPostContent = ({
       try {
         await updateActivityComment(numericCommentId, { content });
         await refetchComments();
-        resetLoadedRepliesOf(numericCommentId);
+        updateLoadedReply(numericCommentId, { content });
       } catch (error) {
         showCommunityError(error, 'commentUpdate');
       }
@@ -518,19 +586,20 @@ const ActivityPostContent = ({
         <div className='text-[24px] font-bold leading-[130%] text-black'>
           {selectedPost.title}
         </div>
-        <div className='flex flex-wrap items-center gap-[10px] text-[12px] text-[var(--ColorGray3,#646464)]'>
-          <div className='flex items-center gap-[3px]'>
-            <svg viewBox='0 0 11 12' fill='none' className='w-[11px] h-[12px]'>
-              <path 
-                d='M9.22867 0.697692C9.962 0.775908 10.5 1.3558 10.5 2.03286V11.5L5.5 9.20853L0.5 11.5V2.03286C0.5 1.3558 1.03733 0.775908 1.77133 0.697692C4.24879 0.434103 6.75121 0.434103 9.22867 0.697692Z' 
-                stroke='#646464' 
-                strokeLinecap='round' 
-                strokeLinejoin='round'
-              />
-            </svg>
+        <div className='flex flex-wrap items-center gap-[5px] text-[12px] text-gray-750'>
+          <div className='flex items-center gap-[2px]'>
+            <Icon name='visible' className='h-[15px] w-[15px] text-gray-750' />
+            <span>{selectedPost.viewCount}</span>
+          </div>
+          <div className='flex items-center gap-[2px]'>
+            <Icon name='bookmark_stroke' className='h-[15px] w-[15px] text-gray-750' />
             <span>{selectedPost.saveCount}</span>
           </div>
-          <span className='text-[var(--ColorGray2,#A1A1A1)]'>
+          <div className='flex items-center gap-[2px]'>
+            <Icon name='comment' className='h-[13px] w-[13px] text-gray-750' />
+            <span>{totalCommentCount}</span>
+          </div>
+          <span className='text-gray-650 pl-[5px]'>
             {formatPostDisplayDate(selectedPost.createdAt)}
           </span>
         </div>
@@ -540,7 +609,7 @@ const ActivityPostContent = ({
 
   // 작성자 정보 (프로필/커피챗)
   const authorBlock = (
-    <div className='flex justify-between gap-[12px] border-b border-[#ECECEC] pb-[15px] sm:flex-row sm:items-center '>
+    <div className='flex justify-between gap-[12px] border-b border-gray-150 pb-[15px] sm:flex-row sm:items-center '>
       <button
         type='button'
         disabled={isMine || isAdminAuthor}
@@ -649,7 +718,7 @@ const ActivityPostContent = ({
   const commentsSection = (
     <section className='flex flex-col'>
       <div className='px-[25px] pb-[15px] pt-[20px] text-[16px] font-semibold text-[var(--ColorBlack,#202023)]'>
-        댓글 ({commentCount})
+        댓글 ({totalCommentCount})
       </div>
       {isLoadingComments ? (
         <div className='flex items-center justify-center px-[25px] py-[30px] text-m-14 text-[var(--ColorGray2,#A1A1A1)]'>

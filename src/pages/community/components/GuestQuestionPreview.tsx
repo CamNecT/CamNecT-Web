@@ -36,7 +36,6 @@ export const GuestQuestionPreview = ({ summary }: { summary?: GuestQuestionSumma
             <PostMetadata
               likes={summary.likes}
               comments={summary.answers}
-              bookmarks={summary.saveCount}
               createdAt={summary.createdAt}
             />
           </section>

@@ -27,10 +27,8 @@ export const VerificationItem = ({ item }: VerificationItemProps) => {
 
     const handleItemClick = () => {
         if (item.status === 'PENDING') {
-            navigate(`/admin/school-verification/${item.id}`, {
-                // 현재 데이터를 함께 전달 (캐싱, DetailPage에서 서버요청 불 필요)
-                state: {itemData : item}
-            });
+            // 상세 데이터는 DetailPage에서 상세 조회 API로 가져옴
+            navigate(`/admin/school-verification/${item.id}`);
         }
     };
 

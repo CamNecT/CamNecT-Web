@@ -62,6 +62,7 @@ export const mapToInfoPost = (post: CommunityPostItem): InfoPost => ({
   likes: post.likeCount,
   saveCount: post.bookmarkCount,
   comments: post.commentCount,
+  views: post.viewCount,
   createdAt: post.createdAt,
   accessStatus: post.accessStatus ?? "GRANTED",
   requiredPoints: post.requiredPoints,
@@ -95,6 +96,8 @@ export const mapToCommunityPostDetail = (
   likes: post.likeCount,
   comments: post.commentCount,
   saveCount: post.bookmarkCount,
+  // 상세 조회 응답의 viewCount는 서버가 이번 조회를 반영한 값이므로 프론트에서 따로 +1 하지 않는다.
+  views: post.viewCount,
   bookmarked: post.bookmarked ?? false,
   isAdopted: Boolean(post.acceptedCommentId),
   adoptedCommentId: post.acceptedCommentId ? String(post.acceptedCommentId) : undefined,

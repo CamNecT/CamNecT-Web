@@ -23,6 +23,8 @@ export interface ActivityListItem {
   thumbnailUrl: string | null;
   tags: string[];
   bookmarkCount: number;
+  viewCount: number;
+  commentCount: number;
   organizer: string;
   applyEndDate: string; // "YYYY-MM-DD"
   status: ActivityStatus;
@@ -141,6 +143,7 @@ export interface RecruitmentItem {
 
 export interface ActivityDetail {
   activityId: number;
+  viewCount: number;
   title: string;
   category: ActivityCategory;
   organizer: string;
@@ -162,6 +165,7 @@ export interface ActivityDetailData {
   isMine: boolean;
   author: ProfilePreview | null;
   activity: ActivityDetail;
+  commentCount: number;
   attachment: ActivityAttachment[] | null;
   tagIds: number[];
   recruitmentList: RecruitmentItem[] | null;
@@ -270,6 +274,8 @@ export interface ActivityCommentListResponse {
     nextCursorId: number | null;
     hasNext: boolean;
     replyPages: ActivityCommentReplyPage[];
+    // 모든 페이지의 게시 상태 댓글 + 대댓글 수 (삭제/숨김 제외, 상세 commentCount와 같은 기준)
+    totalCommentCount: number;
   };
 }
 

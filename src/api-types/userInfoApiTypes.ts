@@ -171,6 +171,7 @@ export interface CommunityPostItem {
   answerCount: number;
   commentCount: number;
   bookmarkCount: number;
+  viewCount: number;
   acceptedBadge?: boolean;
   tags: string[];
   // 내 글/북마크 목록에서도 익명 게시글 작성자는 null로 내려올 수 있다.
@@ -195,6 +196,8 @@ export interface ActivityItem {
   thumbnailUrl: string;
   tags: string[];
   bookmarkCount: number;
+  viewCount: number;
+  commentCount: number;
   organizer: string;
   applyEndDate: string;  // "YYYY-MM-DD"
   status: 'OPEN' | 'CLOSED';

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
+import { getPhoneStatus } from '../../api/profileApi';
 import PopUp from '../../components/Pop-up';
 import {
   useGifticonListQuery,
@@ -10,14 +12,18 @@ import { HeaderLayout } from '../../layouts/HeaderLayout';
 import { MainHeader } from '../../layouts/headers/MainHeader';
 import { useAuthStore } from '../../store/useAuthStore';
 import { usePointStore } from '../../store/usePointStore';
+import { shouldSkipLocalErrorUI } from '../../utils/getGlobalNetworkErrorType';
 import { BottomBuy } from './components/BottomBuy';
 import { PurchaseBottomSheet } from './components/PurchaseBottomSheet';
 import { useGifticonErrorPopup } from './hooks/useGifticonErrorPopup';
 
 const formatPoint = (value: number) => value.toLocaleString('ko-KR');
 
+const PHONE_SETTINGS_PATH = '/me/settings/account/phone';
+
 export const ShopDetailPage = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { productId } = useParams();
 
   const { user } = useAuthStore();
@@ -44,6 +50,8 @@ export const ShopDetailPage = () => {
     content: string;
     rightButtonText: string;
   } | null>(null);
+  const [isPhoneRequiredPopUpOpen, setIsPhoneRequiredPopUpOpen] = useState(false);
+  const [isCheckingPhone, setIsCheckingPhone] = useState(false);
   const purchasePendingRef = useRef(false);
   const purchaseAttemptRef = useRef<{ key: string; clientRequestId: string } | null>(null);
 
@@ -126,7 +134,7 @@ export const ShopDetailPage = () => {
   };
 
   // 상품 구매 함수
-  const handleConfirmPurchase = () => {
+  const handleConfirmPurchase = async () => {
     if (!user || !product) return;
     // mutation 상태가 렌더링되기 전 같은 tick에서 발생하는 연속 구매 요청도 차단합니다.
     if (purchasePendingRef.current || isPurchasePending) return;
@@ -144,6 +152,44 @@ export const ShopDetailPage = () => {
       return;
     }
 
+    // 전화번호 인증 확인 중에도 구매 버튼 재클릭을 막기 위해 요청 전 단계부터 잠급니다.
+    purchasePendingRef.current = true;
+    setIsCheckingPhone(true);
+
+    // 기프티콘 교환권은 인증된 전화번호로 문자 발송되므로, 미인증 사용자는 구매 요청 전에 막습니다.
+    // 다른 화면에서 인증을 마치고 돌아온 경우를 반영하기 위해 캐시가 아닌 최신 인증 상태를 조회합니다.
+    // 쿼리 키·응답 형태는 마이페이지 PhoneSettingsPage와 같게 맞춰 캐시를 공유합니다.
+    let isPhoneVerified: boolean;
+    try {
+      const phoneStatus = await queryClient.fetchQuery({
+        queryKey: ['phoneStatus', user.id],
+        queryFn: getPhoneStatus,
+        staleTime: 0,
+        retry: false,
+      });
+      isPhoneVerified = phoneStatus.data.phoneVerified;
+    } catch (error) {
+      purchasePendingRef.current = false;
+      setIsCheckingPhone(false);
+      setConfirmPopUpConfig(null);
+      // 오프라인·서버 장애처럼 전역에서 안내하는 오류는 중복 팝업을 띄우지 않습니다.
+      if (!shouldSkipLocalErrorUI(error, navigator.onLine)) {
+        setPopUpConfig({
+          title: '전화번호 인증 정보를 확인하지 못했습니다',
+          content: '잠시 후 다시 시도해 주세요.',
+        });
+      }
+      return;
+    }
+    setIsCheckingPhone(false);
+
+    if (!isPhoneVerified) {
+      purchasePendingRef.current = false;
+      setConfirmPopUpConfig(null);
+      setIsPhoneRequiredPopUpOpen(true);
+      return;
+    }
+
     const recipientEmail = gifticonList?.email || undefined;
     const purchaseKey = `${product.id}:${quantity}:${totalRequiredPoint}:${recipientEmail ?? ''}`;
     if (purchaseAttemptRef.current?.key !== purchaseKey) {
@@ -155,7 +201,6 @@ export const ShopDetailPage = () => {
 
     // 응답 유실 후 재시도에도 같은 ID를 사용해야 서버가 중복 포인트 차감을 막을 수 있습니다.
     const clientRequestId = purchaseAttemptRef.current.clientRequestId;
-    purchasePendingRef.current = true;
 
     // 서버로 구매 요청 전송
     purchaseProduct({
@@ -240,13 +285,10 @@ export const ShopDetailPage = () => {
             - 구매일로부터 교환권 지급까지 평균 3일 정도 소요될 수 있습니다.
           </span>
           <span className='text-r-12 text-[var(--ColorGray2,#A1A1A1)]'>
-            - 교환권은 등록된 이메일로 발송됩니다.
+            - 교환권은 인증된 전화번호로 문자 발송됩니다.
           </span>
           <span className='text-r-12 text-[var(--ColorGray2,#A1A1A1)]'>
-            - 구매 불가 시 이메일로 알림발송 됩니다.
-          </span>
-          <span className='text-r-12 text-[var(--ColorGray2,#A1A1A1)]'>
-            - (주요 사유 : 재고부족)
+            - 구매 불가 시 포인트가 환불되며 알림으로 안내됩니다.
           </span>
         </div>
       </section>
@@ -273,8 +315,21 @@ export const ShopDetailPage = () => {
           content={confirmPopUpConfig.content}
           rightButtonText={confirmPopUpConfig.rightButtonText}
           onLeftClick={() => setConfirmPopUpConfig(null)}
-          onRightClick={handleConfirmPurchase}
-          isActionPending={isPurchasePending}
+          onRightClick={() => void handleConfirmPurchase()}
+          isActionPending={isPurchasePending || isCheckingPhone}
+        />
+      )}
+      {isPhoneRequiredPopUpOpen && (
+        <PopUp
+          isOpen={true}
+          type='info'
+          title='전화번호 인증이 필요합니다'
+          content={'기프티콘은 인증된 전화번호로 발송됩니다.\n전화번호를 인증한 뒤 다시 구매해 주세요.'}
+          leftButtonText='구매취소'
+          rightButtonText='인증하기'
+          onLeftClick={() => setIsPhoneRequiredPopUpOpen(false)}
+          // 인증 화면은 완료 후 이전 화면으로 돌아가므로, 인증을 마치면 이 상품 상세로 복귀합니다.
+          onRightClick={() => navigate(PHONE_SETTINGS_PATH)}
         />
       )}
       {popUpConfig && (

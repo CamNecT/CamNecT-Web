@@ -85,6 +85,8 @@ export type CommunityPostItem = {
     answerCount: number;
     commentCount: number;
     bookmarkCount: number;
+    // 서버 viewCount. 값이 없는 데이터에서는 카드에서 조회수 항목을 생략한다.
+    viewCount?: number;
     acceptedBadge?: boolean;
     tags: string[];
     thumbnailUrl?: string | null;

@@ -5,7 +5,6 @@ import SaveToggle from './components/SaveToggle';
 import LikeToggle from './components/LikeToggle';
 
 type BottomChatProps = {
-  likeCount?: number;
   isLiked?: boolean;
   onLikeChange?: (next: boolean) => void;
   isSaved?: boolean;
@@ -24,7 +23,6 @@ type BottomChatProps = {
 };
 
 export const BottomChat = ({
-  likeCount = 0,
   isLiked,
   onLikeChange,
   isSaved,
@@ -86,9 +84,10 @@ export const BottomChat = ({
   const bottomOffset = isFocused ? keyboardOffset : 0;
 
   // 하단 안전 영역은 내부 입력 행에서 확보하므로 외곽에 고정 여백을 중복하지 않는다.
+  // 본문과의 구분은 테두리 대신 위쪽 그림자(bottom_bar 효과)로 표현한다.
   return (
     <div
-      className='fixed left-1/2 z-50 w-full max-w-[var(--app-mobile-max-width)] -translate-x-1/2 bg-white'
+      className='fixed left-1/2 z-50 w-full max-w-[var(--app-mobile-max-width)] -translate-x-1/2 bg-white shadow-[0_-4px_10px_rgba(0,0,0,0.05)]'
       style={{ bottom: bottomOffset }}
     >
       <div
@@ -106,7 +105,7 @@ export const BottomChat = ({
             </div>
           ) : null}
           <form
-            className='flex min-w-0 flex-1 items-center gap-[clamp(8px,2.2vw,10px)] rounded-[30px] border border-[var(--ColorGray1,#ECECEC)] bg-[var(--Color_Gray_B,#FCFCFC)]'
+            className='flex min-w-0 flex-1 items-center gap-[clamp(4px,1.5vw,6px)] rounded-[30px] border border-[var(--ColorGray1,#ECECEC)] bg-[var(--Color_Gray_B,#FCFCFC)] pr-[4px]'
             onSubmit={(event) => {
               event.preventDefault();
               onSubmit(event);
@@ -122,33 +121,31 @@ export const BottomChat = ({
               onBlur={() => setIsFocused(false)}
               rows={1}
               maxLength={maxLength}
-              className='min-h-[40px] max-h-[120px] min-w-0 flex-1 resize-none bg-transparent px-[clamp(12px,3.5vw,15px)] py-[10px] text-[16px] text-[var(--ColorBlack,#202023)] placeholder:text-[16px] placeholder:text-[var(--ColorGray2,#A1A1A1)] focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:text-[var(--ColorGray2,#A1A1A1)]'
+              className='min-h-[42px] max-h-[120px] min-w-0 flex-1 resize-none bg-transparent px-[clamp(12px,3.5vw,15px)] py-[9px] text-[16px] text-[var(--ColorBlack,#202023)] placeholder:text-[16px] placeholder:text-[var(--ColorGray2,#A1A1A1)] focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:text-[var(--ColorGray2,#A1A1A1)]'
             />
-            {hasContent ? (
-              <PressableMotion
-                as='button'
-                intensity='strong'
-                type='submit'
-                // 버튼을 누르는 순간 입력창 포커스가 빠지면 키보드가 닫히며 입력창이 아래로 이동해 첫 탭이 버튼을 벗어나 무시되므로 포커스를 유지
-                onPointerDown={(event) => event.preventDefault()}
-                disabled={disabled}
-                className='flex h-[36px] w-[36px] items-center justify-center rounded-full disabled:cursor-not-allowed'
-                aria-label='댓글 작성'
-              >
-                <Icon name='send' className='h-6 w-6' />
-              </PressableMotion>
-            ) : null}
+            {/* 전송 버튼이 잘 보이지 않는다는 피드백으로 항상 노출하는 초록 원형 버튼으로 변경했다.
+                입력 전에는 disabled로 두어 빈 댓글 제출을 막고, 터치 영역은 36px로 유지한다. */}
+            <PressableMotion
+              as='button'
+              intensity='strong'
+              type='submit'
+              // 버튼을 누르는 순간 입력창 포커스가 빠지면 키보드가 닫히며 입력창이 아래로 이동해 첫 탭이 버튼을 벗어나 무시되므로 포커스를 유지
+              onPointerDown={(event) => event.preventDefault()}
+              disabled={!hasContent}
+              className='flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed'
+              aria-label='댓글 작성'
+            >
+              <span className='flex h-[28px] w-[28px] items-center justify-center rounded-full bg-[var(--ColorMain,#00C56C)]'>
+                <Icon name='send' className='h-6 w-6 text-white' />
+              </span>
+            </PressableMotion>
           </form>
         </div>
         {showLike || showSave ? (
-          <div className='flex shrink-0 items-center gap-[clamp(8px,3vw,13px)] pb-[12px] self-end'>
+          <div className='flex shrink-0 items-center gap-[clamp(8px,3vw,13px)] pb-[10px] self-end'>
+            {/* 좋아요 수는 본문 메타 정보에 이미 보이므로 하단에서는 on/off 상태만 표시한다. */}
             {showLike ? (
-              <div className='flex items-center justify-center gap-[clamp(4px,1.5vw,5px)]'>
-                <LikeToggle width={24} height={24} isActive={isLiked} onToggle={onLikeChange} />
-                <span className='min-w-[1.5ch] text-left text-[16px] tabular-nums text-[var(--ColorGray2,#A1A1A1)]'>
-                  {likeCount}
-                </span>
-              </div>
+              <LikeToggle width={24} height={24} isActive={isLiked} onToggle={onLikeChange} />
             ) : null}
             {showSave ? (
               <SaveToggle width={24} height={24} isActive={isSaved} onToggle={onSaveChange} />

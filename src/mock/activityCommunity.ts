@@ -43,6 +43,8 @@ const buildPost = (
   content: overrides.content,
   categories: overrides.categories ?? ['기획', '모집'],
   saveCount: overrides.saveCount ?? 6,
+  viewCount: overrides.viewCount ?? 0,
+  commentCount: overrides.commentCount ?? 0,
   createdAt: overrides.createdAt ?? new Date().toISOString(),
   author: overrides.author ?? {
     id: 'user-seo-jiyoon-17',

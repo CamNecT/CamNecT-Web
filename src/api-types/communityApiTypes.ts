@@ -37,6 +37,7 @@ export type CommunityPostItem = {
   answerCount: number;
   commentCount: number;
   bookmarkCount: number;
+  viewCount: number;
   accepted?: boolean;
   acceptedBadge?: boolean;
   tags: string[];
