@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { EmptyState } from "../../components/EmptyState";
 import PopUp from "../../components/Pop-up";
 import { Tabs } from "../../components/Tabs";
 import { useChatRequests, useDeleteAllChatRequest, useDeleteAllTeamRecruitRequest } from "../../hooks/useChatQuery";
@@ -7,7 +8,6 @@ import { HeaderLayout } from "../../layouts/HeaderLayout";
 import { MainHeader } from "../../layouts/headers/MainHeader";
 import type { ChatRoomListItem, ChatRoomListItemType } from "../../types/coffee-chat/coffeeChatTypes";
 import { ChatDeleteButton } from "./components/ChatDeleteButton";
-import { ChatEmptyState } from "./components/ChatEmptyState";
 import { ChatList } from "./components/ChatList";
 import { ChatPostAccordian } from "./components/ChatPostAccordian";
 
@@ -105,6 +105,15 @@ export const ChatRequestListPage = () => {
     navigate(`/chat/requests/${roomId}`);
   };
 
+  // 알림으로 새 창에서 열려 이전 기록이 없으면 채팅 목록으로 이동
+  const handleBack = () => {
+    if ((window.history.state?.idx ?? 0) === 0) {
+      navigate('/chat', { replace: true });
+      return;
+    }
+    navigate(-1);
+  };
+
   const handleTabChange = (id: string) => {
     const nextActiveId = id as ChatRoomListItemType;
     setActiveId(nextActiveId);
@@ -116,7 +125,8 @@ export const ChatRequestListPage = () => {
       headerSlot={
         <div className="sticky top-0 z-50 bg-white">
           <MainHeader
-            title="요청" />
+            title="요청"
+            leftAction={{ onClick: handleBack }} />
           <Tabs
             tabs={tabs}
             activeId={activeId}
@@ -127,7 +137,7 @@ export const ChatRequestListPage = () => {
     >
       <div className="flex-1 overflow-y-auto min-h-0">
         {isRequestListEmpty && (
-          <ChatEmptyState message={emptyRequestMessage} />
+          <EmptyState message={emptyRequestMessage} />
         )}
 
         {!isRequestListEmpty && <ul>

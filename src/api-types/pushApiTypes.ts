@@ -5,11 +5,17 @@ export interface BaseResponse<T> {
     data: T;
 }
 
-// 1. FCM Token 등록 (/api/notification/push/tokens)
+// GET/PATCH /api/me/notification-preferences (설정화면 열기 / 스위치 저장)
+export interface PushNotificationPreferences {
+    pushEnabled: boolean;
+}
+
+export type PushNotificationPreferencesResponse = BaseResponse<PushNotificationPreferences>;
+
+// POST /api/notifications/push/tokens
 export interface RegisterFcmTokenRequest {
-    userId: number;
     deviceId: string;
-    platform: "ANDROID"; 
+    platform: "WEB";
     token: string;
 }
 

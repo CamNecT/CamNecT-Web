@@ -1,19 +1,23 @@
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { HeaderLayout } from "../../../layouts/HeaderLayout";
 import { MainHeader } from "../../../layouts/headers/MainHeader";
+import Icon from "../../../components/Icon";
 import PopUp from "../../../components/Pop-up";
 import defaultProfileImg from "../../../assets/image/defaultProfileImg.png"
 import { useAuthStore } from "../../../store/useAuthStore";
 import { getSettingInfo } from "../../../api/profileApi";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { pushNotificationPreferencesOptions } from "../../../hooks/usePushNotificationPreferences";
 import { formatPhoneNumber } from "../utils/phone";
 
 const DEFAULT_PROFILE_IMAGE = defaultProfileImg;
 
 export const MySettingsPage = () => {
     const navigate = useNavigate();
-    const authUser = useAuthStore(state => state.user);
-    const userId = authUser?.id ? parseInt(authUser.id) : null;
+    const queryClient = useQueryClient();
+    const authUserId = useAuthStore((state) => state.isAuthenticated ? state.user?.id : undefined);
+    const userId = authUserId ? parseInt(authUserId) : null;
 
     //데이터 조회
     const { data: SettingInfoResponse, isLoading: isSettingLoading, isError: isSettingError } = useQuery({
@@ -21,6 +25,10 @@ export const MySettingsPage = () => {
         queryFn: () => getSettingInfo(userId!),
         enabled: !!userId,
     });
+
+    useEffect(() => {
+        if (authUserId) void queryClient.prefetchQuery(pushNotificationPreferencesOptions(authUserId));
+    }, [authUserId, queryClient]);
 
     const userSetting = SettingInfoResponse?.data;
 
@@ -61,7 +69,13 @@ export const MySettingsPage = () => {
                 </svg>
             ),
             onClick: () => navigate('terms')
-        }
+        },
+        {
+            id: 'push-notifications',
+            label: '푸시 알림',
+            icon: <Icon name="bell_notification" size={22} color="var(--color-gray-750)" />,
+            onClick: () => navigate('push-notifications'),
+        },
     ];
 
     if (isSettingLoading) {
@@ -134,6 +148,7 @@ export const MySettingsPage = () => {
                 <div className="flex flex-col">
                     {menuItems.map((item) => (
                         <button
+                            type="button"
                             key={item.id}
                             onClick={item.onClick}
                             className="w-full flex items-center gap-[12px] px-[25px] py-[20px]"

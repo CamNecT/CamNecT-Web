@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { HeaderLayout } from "../../../layouts/HeaderLayout";
 import { MainHeader } from "../../../layouts/headers/MainHeader";
+import { EmptyState } from "../../../components/EmptyState";
 import { Tabs, type TabItem } from "../../../components/Tabs";
 import { CommunityPost } from "../../../components/posts/CommunityPost";
 import InternalActivityPost from "../../../components/posts/InternalActivityPost";
@@ -178,6 +179,11 @@ export const MyBookmarksPage = () => {
         if (activeTab === 'activity') return externalItems.length;
         return recruitItems.length;
     };
+    const hasLoadedAllBookmarks = activeTab === 'community'
+        ? Boolean(communityData) && !hasNextCommunity
+        : activeTab === 'activity'
+            ? Boolean(externalData) && !hasNextExternal
+            : Boolean(recruitData) && !hasNextRecruit;
 
     // 아이템 렌더링
     const renderItem = (item: PostItem, index: number) => {
@@ -315,10 +321,8 @@ export const MyBookmarksPage = () => {
 
                     {/* Posts List */}
                     <div className="flex flex-col">
-                        {getPostCount() === 0 ? (
-                            <div className="flex items-center justify-center py-[80px]">
-                                <span className="text-r-14-hn text-gray-650">북마크한 글이 없습니다</span>
-                            </div>
+                        {hasLoadedAllBookmarks && getPostCount() === 0 ? (
+                            <EmptyState message="북마크한 글이 없습니다" />
                         ) : (
                             <div className="flex flex-col">
                                 {activeTab === 'community' && communityItems.map((item, idx) => renderItem(item, idx))}

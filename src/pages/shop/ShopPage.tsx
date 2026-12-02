@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { EmptyState } from '../../components/EmptyState';
 import Icon from '../../components/Icon';
 import Toast from '../../components/Toast';
 import { useToast } from '../../hooks/useToast';
@@ -65,9 +66,13 @@ export const ShopPage = () => {
         <div className='flex flex-col gap-[25px]'>
           <h2 className='text-sb-20 text-[var(--ColorBlack,#202023)]'>상품 목록</h2>
           {!isLoading && shopItems.length === 0 && (
-            <p role={isError ? 'alert' : undefined} className='text-m-14 text-[var(--ColorGray3,#646464)]'>
-              {isError ? '상품 목록을 불러오지 못했습니다.' : '현재 판매 중인 상품이 없습니다.'}
-            </p>
+            isError ? (
+              <p role='alert' className='text-m-14 text-[var(--ColorGray3,#646464)]'>
+                상품 목록을 불러오지 못했습니다.
+              </p>
+            ) : (
+              <EmptyState message='현재 판매 중인 상품이 없습니다.' />
+            )
           )}
           <div className='grid grid-cols-2 gap-x-[10px] gap-y-[35px]'>
             {shopItems.map((item) => (

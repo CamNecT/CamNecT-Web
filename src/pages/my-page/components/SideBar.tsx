@@ -1,10 +1,7 @@
-import { useState } from "react";
 import { IoMdPhonePortrait } from "react-icons/io";
 import { useNavigate } from "react-router-dom";
 import Icon from "../../../components/Icon";
-import PopUp from "../../../components/Pop-up";
 import { useLogout } from "../../../hooks/useLogout";
-import { usePwaInstall } from "../../../hooks/usePwaInstall";
 
 type SideBarUser = {
   uid: string;
@@ -24,22 +21,6 @@ interface SideBarProps {
 export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
     const navigate = useNavigate();
     const { logoutAndRedirect } = useLogout();
-    const { isInstallable, install } = usePwaInstall();
-    
-    const [isInstallPopupOpen, setIsInstallPopupOpen] = useState(false);
-
-    const handleNavigation = (path: string) => {
-        navigate(path);
-        onClose();
-    };
-
-    const handleInstallClick = async () => {
-        if (isInstallable) {
-            await install();
-        } else {
-            setIsInstallPopupOpen(true);
-        }
-    };
 
     if (!isOpen) return null;
 
@@ -94,7 +75,7 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
                                     </div>
                                     <div className="flex flex-col justify-center items-start">
                                         <button
-                                            onClick={() => handleNavigation("posts")}
+                                            onClick={() => navigate("posts")}
                                             className="inline-flex items-center gap-[15px] p-[10px]"
                                         >
                                             <svg viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] block shrink-0">
@@ -109,7 +90,7 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
                                             <span className="text-r-16-hn text-gray-750">작성한 글</span>
                                         </button>
                                         <button
-                                            onClick={() => handleNavigation("bookmarks")}
+                                            onClick={() => navigate("bookmarks")}
                                             className="inline-flex items-center gap-[15px] p-[10px]"
                                         >
                                             <svg viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] block shrink-0">
@@ -133,7 +114,7 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
                                     </div>
                                     <div className="flex flex-col justify-center items-start">
                                         <button
-                                            onClick={() => handleNavigation("settings")}
+                                            onClick={() => navigate("settings")}
                                             className="inline-flex items-center gap-[15px] p-[10px]"
                                         >
                                             <svg viewBox="0 0 24 24" fill="none"  className="w-[20px] h-[20px] block shrink-0">
@@ -155,11 +136,11 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
                                             <span className="text-r-16-hn text-gray-750">환경 설정</span>
                                         </button>
                                         <button
-                                            onClick={handleInstallClick}
+                                            onClick={() => navigate("settings/install-guide")}
                                             className="inline-flex items-center gap-[15px] p-[10px]"
                                         >
-                                            <IoMdPhonePortrait className="w-[20px] h-[20px] text-gray-750" />
-                                            <span className="text-r-16-hn text-gray-750">앱 설치</span>
+                                            <IoMdPhonePortrait aria-hidden="true" className="w-[20px] h-[20px] text-gray-750" />
+                                            <span className="text-r-16-hn text-gray-750">앱 설치 방법</span>
                                         </button>
                                     </div>
                                 </div>
@@ -169,15 +150,6 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
                     </div>
                 </div>
             </div>
-
-            <PopUp
-                isOpen={isInstallPopupOpen}
-                type="confirm"
-                title="알림"
-                content="이미 설치되어 있거나,\n설치를 지원하지 않는 브라우저입니다.\n(iOS는 Safari '홈 화면에 추가'를 이용해주세요)"
-                buttonText="확인"
-                onClick={() => setIsInstallPopupOpen(false)}
-            />
         </>
     );
 };

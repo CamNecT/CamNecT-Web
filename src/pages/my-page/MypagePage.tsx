@@ -165,20 +165,25 @@ export const MypagePage = () => {
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="flex flex-col items-start [gap:clamp(2px,2cqw,4px)] [padding:11px_clamp(2px,1cqw,3px)] pl-[3px] [grid-column:1/2] [grid-row:2/3]"
-                onClick={() => navigate("/me/follower")}
-              >
-                <div className="flex items-center [gap:clamp(2px,1cqw,3px)]">
+              {/* 누른 항목의 탭이 선택된 상태로 목록 화면 열기 */}
+              <div className="flex flex-col items-start [gap:clamp(2px,2cqw,4px)] [padding:11px_clamp(2px,1cqw,3px)] pl-[3px] [grid-column:1/2] [grid-row:2/3]">
+                <button
+                  type="button"
+                  className="flex items-center [gap:clamp(2px,1cqw,3px)]"
+                  onClick={() => navigate("/me/follower", { state: { tab: "following" } })}
+                >
                   <span className="text-R-14-hn text-gray-900">팔로잉</span>
                   <span className="text-SB-14-hn text-gray-900">{profileData.following}</span>
-                </div>
-                <div className="flex items-center [gap:clamp(2px,1cqw,3px)]">
+                </button>
+                <button
+                  type="button"
+                  className="flex items-center [gap:clamp(2px,1cqw,3px)]"
+                  onClick={() => navigate("/me/follower", { state: { tab: "follower" } })}
+                >
                   <span className="text-R-14-hn text-gray-900">팔로워</span>
                   <span className="text-SB-14-hn text-gray-900">{profileData.follower}</span>
-                </div>
-              </button>
+                </button>
+              </div>
 
               <ExpandableIntroduction
                 text={user.introduction}

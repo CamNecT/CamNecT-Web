@@ -1,4 +1,5 @@
 import { useCallback, useRef, useMemo, useState } from 'react';
+import { EmptyState } from '../../../components/EmptyState';
 import FilterHeader from '../../../components/FilterHeader';
 import SortSelector from '../../../components/SortSelector';
 import TagsFilterModal from '../../../components/TagsFilterModal';
@@ -246,10 +247,8 @@ const ActivityListTab = ({
       </div>
 
       <div className='flex flex-col'>
-        {!isLoading && filteredPosts.length === 0 ? (
-          <div className='flex justify-center py-[40px]'>
-            <p className='text-r-14-hn text-gray-650'>게시글이 없습니다.</p>
-          </div>
+        {!isLoading && !hasNextPage && filteredPosts.length === 0 ? (
+          <EmptyState message='게시글이 없습니다.' />
         ) : (
           filteredPosts.map((post) => {
             const isExternalPost = post.tab === 'external' || post.tab === 'job';
