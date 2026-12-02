@@ -141,7 +141,7 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
                                             <span className="text-r-16-hn text-gray-750">환경 설정</span>
                                         </button>
                                         <button
-                                            onClick={() => handleNavigation("settings/install-guide")}
+                                            onClick={() => navigate("settings/install-guide")}
                                             className="inline-flex items-center gap-[15px] p-[10px]"
                                         >
                                             <IoMdPhonePortrait aria-hidden="true" className="w-[20px] h-[20px] text-gray-750" />
