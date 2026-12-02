@@ -106,9 +106,9 @@ export type SchoolDocType = 'ENROLLMENT_CERTIFICATE' | 'GRADUATION_CERTIFICATE';
 export type SchoolVerificationStatusType = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELED';
 
 export interface SchoolVerificationUploadRequest {
-  userId: number;
   docType: SchoolDocType;
-  documentKey: string;
+  documentKey: string; // presign 응답의 fileKey
+  studentNo?: string | null; // 9자리 학번 (첨부 서류에 학번이 없을 때만 입력, 생략·null 가능)
 }
 
 export interface SchoolVerificationUploadResponse {
