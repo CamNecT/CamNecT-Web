@@ -46,7 +46,11 @@ export const PushNotificationSettingsPage = () => {
     const { preferencesQuery, savePreferences, isSavingPreferences } = usePushNotificationPreferences();
     const device = useContext(PushDeviceContext);
     const deviceStatus = device?.status ?? 'checking'; // App에서 공유받은 현재 기기 상태 (확인 전에는 확인 중)
-    const pushEnabled = preferencesQuery.data?.pushEnabled; // 서버가 마지막으로 확인한 계정 전체 설정
+    // 첫 진입에서 오래된 캐시만 있으면 조회에 성공할 때까지 스위치를 표시하지 않음
+    const [stalePreferencesUpdatedAt] = useState(() => preferencesQuery.isStale ? preferencesQuery.dataUpdatedAt : undefined);
+    const pushEnabled = stalePreferencesUpdatedAt === preferencesQuery.dataUpdatedAt
+        ? undefined
+        : preferencesQuery.data?.pushEnabled;
     const isSavingRef = useRef(false); // 스위치가 비활성화되기 전에 들어온 연속 클릭 방지
 
     const [toast, setToast] = useState<{ message: string; tone: ToastTone }>({ message: '', tone: 'default' });

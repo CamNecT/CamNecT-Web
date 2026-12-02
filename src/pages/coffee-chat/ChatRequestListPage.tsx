@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { EmptyState } from "../../components/EmptyState";
 import PopUp from "../../components/Pop-up";
 import { Tabs } from "../../components/Tabs";
 import { useChatRequests, useDeleteAllChatRequest, useDeleteAllTeamRecruitRequest } from "../../hooks/useChatQuery";
@@ -7,7 +8,6 @@ import { HeaderLayout } from "../../layouts/HeaderLayout";
 import { MainHeader } from "../../layouts/headers/MainHeader";
 import type { ChatRoomListItem, ChatRoomListItemType } from "../../types/coffee-chat/coffeeChatTypes";
 import { ChatDeleteButton } from "./components/ChatDeleteButton";
-import { ChatEmptyState } from "./components/ChatEmptyState";
 import { ChatList } from "./components/ChatList";
 import { ChatPostAccordian } from "./components/ChatPostAccordian";
 
@@ -137,7 +137,7 @@ export const ChatRequestListPage = () => {
     >
       <div className="flex-1 overflow-y-auto min-h-0">
         {isRequestListEmpty && (
-          <ChatEmptyState message={emptyRequestMessage} />
+          <EmptyState message={emptyRequestMessage} />
         )}
 
         {!isRequestListEmpty && <ul>

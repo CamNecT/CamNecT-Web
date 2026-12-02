@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { EmptyState } from '../../../components/EmptyState';
 import { CommunityPostLink } from '../components/CommunityPostLink';
 import Category from '../../../components/Category';
 import FilterHeader from '../../../components/FilterHeader';
@@ -20,6 +21,7 @@ const sortLabels: Record<SortKey, string> = {
 
 type QuestionTabProps = {
   posts: QuestionPost[];
+  canShowEmptyList: boolean;
   sortKey: SortKey;
   onSortChange: (next: SortKey) => void;
   selectedTag: string | null;
@@ -32,6 +34,7 @@ type QuestionTabProps = {
 // 질문 탭: 필터 + 정렬 + 질문글 리스트
 const QuestionTab = ({
   posts,
+  canShowEmptyList,
   sortKey,
   onSortChange,
   selectedTag,
@@ -74,6 +77,7 @@ const QuestionTab = ({
 
       {/* 질문글 리스트 */}
       <div className='flex flex-col' style={{ gap: '10px' }}>
+        {canShowEmptyList && filteredPosts.length === 0 && <EmptyState message='질문글이 없습니다.' />}
         {/* TODO: 질문글 리스트 API 연결 */}
         {filteredPosts.map((post) => {
           // 구매 상태에 따라 미리보기/포인트 표시 분기

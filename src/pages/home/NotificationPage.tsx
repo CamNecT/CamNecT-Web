@@ -10,6 +10,7 @@ import {
   requestNotifications,
 } from '../../api/notifications';
 import type { ApiResponse, CommunityPostCommentResponse } from '../../api-types/communityApiTypes';
+import { EmptyState } from '../../components/EmptyState';
 import PopUp from '../../components/Pop-up';
 import { getRequestErrorKind } from '../../components/requestErrorPopup';
 import { HeaderLayout } from '../../layouts/HeaderLayout';
@@ -640,11 +641,7 @@ export const NotificationPage = () => {
           ))
         ) : (
           !isLoading && !notificationError && (
-            <div className="flex flex-1 flex-col items-center justify-center text-center pb-[100px]">
-              <p className="text-r-18 text-gray-700">
-                아직 도착한 알림이 없어요
-              </p>
-            </div>
+            <EmptyState message="아직 도착한 알림이 없어요" />
           )
         )}
       </section>
