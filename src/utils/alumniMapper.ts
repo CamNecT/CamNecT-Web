@@ -1,6 +1,7 @@
 import type { AlumniApiItem, AlumniProfileDetail } from "../api-types/alumniApiTypes";
 import type { AlumniProfile } from "../types/alumni/alumniTypes";
 import { mapMajorIdToName } from "./majorMapper";
+import { formatTimeAgo } from "./formatDate";
 import { formatEducationSchoolName } from "../constants/institutionCampusMapping";
 
 const toProfileImage = (url?: string | null) => (url && url.trim() ? url : undefined);
@@ -22,7 +23,7 @@ const resolveStudentId = (studentNo: string | null, yearLevel: number | null) =>
   return "";
 };
 
-type AlumniSearchProfile = AlumniProfile & { hasChat: boolean };
+type AlumniSearchProfile = AlumniProfile & { hasChat: boolean; lastAccessLabel: string };
 
 export const mapAlumniApiItemToProfile = (item: AlumniApiItem): AlumniSearchProfile => {
   const { userProfile, tagList } = item;
@@ -36,6 +37,9 @@ export const mapAlumniApiItemToProfile = (item: AlumniApiItem): AlumniSearchProf
     id: `alumni-${userIdString}`,
     userId: userIdString,
     hasChat: item.hasChat === true,
+    // 커뮤니티·알림과 같은 상대 시간 기준(formatTimeAgo)을 쓴다.
+    // 값이 없거나 날짜로 읽을 수 없으면 빈 문자열이 되고, 카드에서는 최근 접속 줄을 숨긴다.
+    lastAccessLabel: item.lastAccessAt ? formatTimeAgo(item.lastAccessAt) : "",
     author: {
       name: resolveName(item),
       major: resolveMajor(userProfile.majorId),

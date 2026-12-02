@@ -32,6 +32,8 @@ export type AlumniApiItem = {
   userId: number;
   hasChat?: boolean;
   userName?: string | null;
+  // 마지막 접속 시각(ISO 문자열). 접속 이력이 없거나 이전 서버 응답이면 비어 있을 수 있다.
+  lastAccessAt?: string | null;
   userProfile: AlumniUserProfile;
   tagList: AlumniTag[] | string[];
 };

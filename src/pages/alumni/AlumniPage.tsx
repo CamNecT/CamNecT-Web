@@ -250,6 +250,11 @@ const MemberAlumniSearch = () => {
                         <div className='text-r-14 text-[color:var(--ColorGray2,#A1A1A1)]'>
                           {alumni.author.major} {alumni.author.studentId}학번
                         </div>
+                        {alumni.lastAccessLabel && (
+                          <div className='text-r-12 text-[#C8C8C8]'>
+                            최근 접속 : {alumni.lastAccessLabel}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
