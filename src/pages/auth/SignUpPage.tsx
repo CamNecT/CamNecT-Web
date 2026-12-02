@@ -34,9 +34,7 @@ export const SignUpPage = () => {
   // 가입용 TEMP 만료(clearSignupToken)와 정식 ACCESS 만료(clearClientSession) 모두
   // 두 토큰이 비어 있는 상태로 끝나므로, 어느 단계에 있든 여기서 재로그인으로 안내한다.
   // (토큰 없이 남으면 각 단계의 "다시 시도해 주세요" 안내가 무한히 반복된다)
-  // TODO(임시): 학교 인증 문구 확인용 미리보기. 확인 후 isPreview 줄과 아래 `!isPreview &&`를 지울 것 (커밋 금지)
-  const isPreview = import.meta.env.DEV && searchParams.get('preview') === '1';
-  const isAuthExpired = !isPreview && step >= 4 && !signupToken && !accessToken;
+  const isAuthExpired = step >= 4 && !signupToken && !accessToken;
 
   // 화면 이동 함수
   const goToStep = (nextStep: number) => {
