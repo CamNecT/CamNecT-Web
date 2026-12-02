@@ -227,6 +227,32 @@ export interface AdminVerificationDownloadUrlResponse {
   fileKey: string;
 }
 
+// 관리자 인증서 상세 조회 DTO (/api/admin/verification/documents/{submissionId})
+export interface AdminVerificationDetailRequest {
+  submissionId: number;
+}
+
+export interface AdminVerificationDetailResponse {
+  submissionId: number;
+  status: SchoolVerificationStatusType;
+  docType: SchoolDocType;
+  submittedAt: string;
+  reviewedAt: string | null;
+  rejectReason: string | null;
+  userId: number;
+  username: string; // 실제 유저 아이디
+  email: string;
+  name: string | null;
+  studentNo: string | null; // 프로필에 저장된 학번 (승인 시 관리자가 입력)
+  submittedStudentNo: string | null; // 신청자가 제출 시 입력한 9자리 학번 (미입력·이전 제출은 null)
+  yearLevel: number | null;
+  institutionId: number | null;
+  majorId: number | null;
+  originalFilename: string;
+  contentType: string;
+  size: number;
+}
+
 // 관리자 인증서 심사처리 DTO (/api/admin/verification/documents/{submissionId})
 export type AdminVerificationDecisionType = 'APPROVE' | 'REJECT';
 
