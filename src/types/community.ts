@@ -35,6 +35,8 @@ export type InfoPost = {
   likes: number;
   saveCount: number;
   comments: number;
+  // 서버 viewCount를 매핑한 값. 목업 등 값이 없는 데이터에서는 조회수 표시를 생략한다.
+  views?: number;
   createdAt: string;
   accessStatus?: import('../api-types/communityApiTypes').CommunityAccessStatus;
   requiredPoints?: number;
@@ -66,6 +68,7 @@ export type CommunityPostDetail = {
   likes: number;
   comments?: number;
   saveCount: number;
+  views?: number;
   bookmarked?: boolean;
   isAdopted: boolean;
   adoptedCommentId?: string;

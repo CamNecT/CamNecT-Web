@@ -115,8 +115,6 @@ const MainTab = ({
                       >
                         <div className='flex items-center gap-[5px]'>
                           <span>답변 {question.answers}</span>
-                          <span className='h-[12px] w-0 border-l border-[var(--ColorGray2, #A1A1A1)]' aria-hidden />
-                          <span>북마크 {question.saveCount}</span>
                         </div>
                         <span>{formatTimeAgo(question.createdAt)}</span>
                       </div>

@@ -22,7 +22,7 @@ const LockedQuestionCard = ({
       <div className='flex flex-col'>
         <div className='flex flex-col gap-[10px]'>
           <div className='text-sb-18 text-[var(--ColorBlack,#202023)]'>
-            이 질문을 확인하시겠습니까?
+            채택된 질문을 확인하시겠습니까?
           </div>
           <div className='whitespace-pre-line text-r-14 text-[var(--ColorGray3,#646464)]'>
             <span className='text-sb-14 text-[var(--ColorMain,#00C56C)]'>

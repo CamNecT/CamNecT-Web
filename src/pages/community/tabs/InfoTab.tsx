@@ -56,7 +56,7 @@ const InfoTab = ({ posts, canShowEmptyList, sortKey, onSortChange, selectedTag, 
       </div>
 
       {/* 정보글 리스트 */}
-      <div className='flex flex-col' style={{ gap: '10px' }}>
+      <div className='flex flex-col' style={{ gap: '20px' }}>
         {canShowEmptyList && posts.length === 0 && <EmptyState message='정보글이 없습니다.' />}
         {/* TODO: 정보글 리스트 API 연결 */}
         {posts.map((post) => {
@@ -67,7 +67,7 @@ const InfoTab = ({ posts, canShowEmptyList, sortKey, onSortChange, selectedTag, 
               className='flex flex-col'
               style={{
                 gap: '10px',
-                paddingBottom: '10px',
+                paddingBottom: '20px',
                 borderBottom: '1px solid var(--ColorGray2,rgb(239, 239, 239))',
               }}
             >
@@ -109,19 +109,26 @@ const InfoTab = ({ posts, canShowEmptyList, sortKey, onSortChange, selectedTag, 
                       </div>
                     )}
 
-                    <div className='mt-auto flex flex-wrap items-center gap-x-[10px] gap-y-[3px] text-r-12 text-gray-650'>
-                      <span className='flex items-center gap-[4px]'>
-                        <Icon name='thumbs_up_stroke' className='h-[12px] w-[12px]' />
-                        {post.likes}
-                      </span>
-                      <span className='flex items-center gap-[4px]'>
-                        <Icon name='comment' className='h-[12px] w-[12px]' />
-                        {post.comments}
-                      </span>
-                      <span className='flex items-center gap-[4px]'>
-                        <Icon name='bookmark_stroke' className='h-[12px] w-[12px]' />
-                        {post.saveCount}
-                      </span>
+                    {/* 디자인 기준: 카운트 묶음(아이콘 15/12/14px) | 작성 시간 */}
+                    <div className='mt-auto flex flex-wrap items-center gap-x-[7px] gap-y-[3px] text-r-12 text-gray-650'>
+                      <div className='flex items-center gap-[5px]'>
+                        {post.views !== undefined && (
+                          <span className='flex items-center gap-[2px]'>
+                            <Icon name='view' className='h-[15px] w-[15px]' />
+                            <span className='sr-only'>조회수 </span>
+                            {post.views}
+                          </span>
+                        )}
+                        <span className='flex items-center gap-[3px]'>
+                          <Icon name='thumbs_up_stroke' className='h-[12px] w-[12px]' />
+                          {post.likes}
+                        </span>
+                        <span className='flex items-center gap-[2px]'>
+                          <Icon name='comment' className='h-[14px] w-[14px]' />
+                          {post.comments}
+                        </span>
+                      </div>
+                      <span className='h-[14px] w-0 border-l border-[var(--ColorGray2,#A1A1A1)]' aria-hidden />
                       <span>{formatTimeAgo(post.createdAt)}</span>
                     </div>
                   </div>

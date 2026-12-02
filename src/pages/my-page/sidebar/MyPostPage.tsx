@@ -195,6 +195,7 @@ export const MyPostsPage = () => {
                         answerCount: item.answerCount,
                         commentCount: item.commentCount,
                         bookmarkCount: item.bookmarkCount,
+                        viewCount: item.viewCount,
                         thumbnailUrl:item.thumbnailUrl,
                         acceptedBadge: item.acceptedBadge,
                         accessType: item.accessType,
