@@ -244,11 +244,14 @@ const MemberAlumniSearch = () => {
                       />
 
                       <div className='flex min-w-0 flex-col gap-[3px]'>
-                        <div className='text-sb-16-hn text-[color:var(--ColorBlack,#202023)]'>
-                          {alumni.author.name}
-                        </div>
-                        <div className='text-r-14 text-[color:var(--ColorGray2,#A1A1A1)]'>
-                          {alumni.author.major} {alumni.author.studentId}학번
+                        {/* 이름과 학과·학번은 Figma처럼 한 줄에 둔다. 긴 학과명은 말줄임 처리한다. */}
+                        <div className='flex min-w-0 items-end gap-[5px]'>
+                          <span className='shrink-0 text-sb-14 text-[color:var(--ColorBlack,#202023)]'>
+                            {alumni.author.name}
+                          </span>
+                          <span className='min-w-0 truncate text-r-14 text-[color:var(--ColorGray2,#A1A1A1)]'>
+                            {alumni.author.major} {alumni.author.studentId}학번
+                          </span>
                         </div>
                         {alumni.lastAccessLabel && (
                           <div className='text-r-12 text-[#C8C8C8]'>
