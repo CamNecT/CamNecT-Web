@@ -151,12 +151,20 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
             </h1>
 
             <h2 className="pt-[10px] text-m-14 text-gray-750 tracking-[-0.56px] leading-[140%]">
-                {docType === 'GRADUATION_CERTIFICATE' 
-                    ? "졸업증명서를 첨부해주세요" 
-                    : "학생증, 재학증명서 또는 등록금 납부서를 첨부해주세요"}
+                {docType === 'GRADUATION_CERTIFICATE'
+                    ? "학생증, 학력조회 화면 또는 졸업 · 학위증명서를 첨부해주세요"
+                    : "학생증, 학력조회 화면 또는 재학 · 휴학증명서를 첨부해주세요"}
                 <br/>
                 인증에 사용되며 인증완료후에 폐기됩니다
             </h2>
+
+            <ul className="pt-[12px] flex flex-col gap-[4px] text-r-12 text-gray-650 tracking-[-0.48px] leading-[140%] break-keep">
+                <li>· <span className="text-m-12 text-gray-900 mr-[1.25px]">이름 · 학과 · 학번(입학년도)</span>만 보이게 첨부해 주세요</li>
+                <li>· 학력조회 : 학사정보시스템 → 학적 → 학적관리 → 학력조회</li>
+                {docType === 'GRADUATION_CERTIFICATE' && (
+                    <li>· 학력조회 화면은 학적상태까지 보이게 캡처해 주세요</li>
+                )}
+            </ul>
 
             <p className="pt-[29px] text-m-16 text-gray-750 tracking-[-0.56px] leading-[140%]">파일첨부</p>
             

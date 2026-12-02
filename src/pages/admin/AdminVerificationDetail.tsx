@@ -117,7 +117,7 @@ export const AdminVerificationDetail = () => {
     
     return (
         <div className="flex flex-col h-full bg-white">
-            <MainHeader title="재학증명서 상세페이지" />
+            <MainHeader title="학교 인증 상세페이지" />
 
             <section className="flex flex-col gap-[20px] px-5">
                 <div className="flex py-4 pt-[20px]">
