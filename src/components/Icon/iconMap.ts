@@ -78,6 +78,7 @@ const figmaIconNames = [
   "bell_notification",
   "error_circle",
   "error_circle_stroke",
+  "info_circle",
   "send_failed",
 ] as const;
 
