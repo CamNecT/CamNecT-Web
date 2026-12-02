@@ -22,11 +22,6 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
     const navigate = useNavigate();
     const { logoutAndRedirect } = useLogout();
 
-    const handleNavigation = (path: string) => {
-        navigate(path);
-        onClose();
-    };
-
     if (!isOpen) return null;
 
     return (
@@ -80,7 +75,7 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
                                     </div>
                                     <div className="flex flex-col justify-center items-start">
                                         <button
-                                            onClick={() => handleNavigation("posts")}
+                                            onClick={() => navigate("posts")}
                                             className="inline-flex items-center gap-[15px] p-[10px]"
                                         >
                                             <svg viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] block shrink-0">
@@ -95,7 +90,7 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
                                             <span className="text-r-16-hn text-gray-750">작성한 글</span>
                                         </button>
                                         <button
-                                            onClick={() => handleNavigation("bookmarks")}
+                                            onClick={() => navigate("bookmarks")}
                                             className="inline-flex items-center gap-[15px] p-[10px]"
                                         >
                                             <svg viewBox="0 0 20 20" fill="none" className="w-[20px] h-[20px] block shrink-0">
@@ -119,7 +114,7 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
                                     </div>
                                     <div className="flex flex-col justify-center items-start">
                                         <button
-                                            onClick={() => handleNavigation("settings")}
+                                            onClick={() => navigate("settings")}
                                             className="inline-flex items-center gap-[15px] p-[10px]"
                                         >
                                             <svg viewBox="0 0 24 24" fill="none"  className="w-[20px] h-[20px] block shrink-0">
@@ -141,7 +136,7 @@ export const SideBar = ({ isOpen, onClose, user }: SideBarProps) => {
                                             <span className="text-r-16-hn text-gray-750">환경 설정</span>
                                         </button>
                                         <button
-                                            onClick={() => handleNavigation("settings/install-guide")}
+                                            onClick={() => navigate("settings/install-guide")}
                                             className="inline-flex items-center gap-[15px] p-[10px]"
                                         >
                                             <IoMdPhonePortrait aria-hidden="true" className="w-[20px] h-[20px] text-gray-750" />

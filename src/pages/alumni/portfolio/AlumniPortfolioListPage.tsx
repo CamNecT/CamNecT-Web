@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getAlumniPortfolioList } from '../../../api/alumni';
+import { EmptyState } from '../../../components/EmptyState';
 import PopUp from '../../../components/Pop-up';
 import { getRequestErrorKind } from '../../../components/requestErrorPopup';
 import { HeaderLayout } from '../../../layouts/HeaderLayout';
@@ -112,6 +113,7 @@ export const AlumniPortfolioListPage = () => {
         }
       >
         <div className="max-w-screen-sm mx-auto">
+          {visibleItems.length === 0 && <EmptyState message="공개된 포트폴리오가 없어요." />}
           <div className="px-[25px] py-[20px] grid grid-cols-2 gap-[10px]">
             {visibleItems.map((portfolio) => (
               <button

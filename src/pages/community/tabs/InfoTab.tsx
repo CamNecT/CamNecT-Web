@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EmptyState } from '../../../components/EmptyState';
 import { CommunityPostLink } from '../components/CommunityPostLink';
 import Category from '../../../components/Category';
 import FilterHeader from '../../../components/FilterHeader';
@@ -21,6 +22,7 @@ const sortLabels: Record<SortKey, string> = {
 
 type InfoTabProps = {
   posts: InfoPost[];
+  canShowEmptyList: boolean;
   sortKey: SortKey;
   onSortChange: (next: SortKey) => void;
   selectedTag: string | null;
@@ -29,7 +31,7 @@ type InfoTabProps = {
 };
 
 // 정보 탭: 필터 + 정렬 + 정보글 리스트
-const InfoTab = ({ posts, sortKey, onSortChange, selectedTag, onTagChange, isAdmin = false }: InfoTabProps) => {
+const InfoTab = ({ posts, canShowEmptyList, sortKey, onSortChange, selectedTag, onTagChange, isAdmin = false }: InfoTabProps) => {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const { filterCategories, filterTags } = useTagList();
   // 목록 API가 tagId 하나만 받으므로 정보 탭의 일반 태그는 단일 선택으로 제한한다.
@@ -55,6 +57,7 @@ const InfoTab = ({ posts, sortKey, onSortChange, selectedTag, onTagChange, isAdm
 
       {/* 정보글 리스트 */}
       <div className='flex flex-col' style={{ gap: '20px' }}>
+        {canShowEmptyList && posts.length === 0 && <EmptyState message='정보글이 없습니다.' />}
         {/* TODO: 정보글 리스트 API 연결 */}
         {posts.map((post) => {
           const isGranted = post.accessStatus === 'GRANTED';

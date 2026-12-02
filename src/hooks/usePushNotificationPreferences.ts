@@ -1,10 +1,20 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PushNotificationPreferences } from "../api-types/pushApiTypes";
 import { getPushNotificationPreferences, updatePushNotificationPreferences } from "../api/push";
 import { type AuthUser, useAuthStore } from "../store/useAuthStore";
 
 // 계정별 전체 푸시 알림 설정을 구분하기 위한 조회 캐시 키
 const preferencesKey = (userId: string | undefined) => ["pushNotificationPreferences", userId] as const;
+
+// 환경설정에서 미리 조회한 값을 푸시 알림 화면에서 재사용
+export const pushNotificationPreferencesOptions = (userId: string | undefined) => queryOptions({
+    queryKey: preferencesKey(userId),
+    queryFn: async ({ signal }) => {
+        const response = await getPushNotificationPreferences(signal);
+        return response.data;
+    },
+    staleTime: 10 * 1000, // 탭으로 이동하는 동안 같은 설정을 다시 조회하지 않음
+});
 
 // 전체 푸시 알림 설정 조회/저장 훅 (GET/PATCH /api/me/notification-preferences)
 export const usePushNotificationPreferences = (shouldFetchPreferences = true) => {
@@ -13,12 +23,7 @@ export const usePushNotificationPreferences = (shouldFetchPreferences = true) =>
 
     // 1. 전체 푸시 알림 설정 조회 [GET]
     const preferencesQuery = useQuery({
-        queryKey: preferencesKey(user?.id),
-        queryFn: async ({ signal }) => {
-            // 서버 응답의 data에서 화면에 필요한 { pushEnabled }만 꺼내서 반환
-            const response = await getPushNotificationPreferences(signal);
-            return response.data;
-        },
+        ...pushNotificationPreferencesOptions(user?.id),
         // 설정 값을 표시하는 화면에서 로그인한 계정의 설정을 조회
         enabled: shouldFetchPreferences && !!user?.id,
     });

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ReportStatus } from "../../api-types/reportApiTypes";
 import { getAdminCaseList } from "../../api/reportApi";
+import { EmptyState } from "../../components/EmptyState";
 import PopUp from "../../components/Pop-up";
 import type { PopUpType } from "../../components/Pop-up";
 import { ADMIN_CASE_FETCH_ERROR_MESSAGES, REPORT_ERROR_CODES } from "../../constants/serverErrors/reportErrors";
@@ -130,10 +131,8 @@ export const AdminReportList = () => {
 
                 {/* 큰 틀: 목록 섹션 (case 단위) */}
                 <div className="flex-1 pb-10">
-                    {cases.length === 0 && !isLoading ? (
-                        <div className="flex justify-center items-center h-40 text-gray-400 text-m-14">
-                            해당 내역이 없습니다.
-                        </div>
+                    {data && !isError && !hasNextPage && cases.length === 0 ? (
+                        <EmptyState message="해당 내역이 없습니다." />
                     ) : (
                         <ul className="flex flex-col">
                             {cases.map((caseItem) => (
