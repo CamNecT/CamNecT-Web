@@ -37,6 +37,7 @@ type CommunityListState = {
   nextCursorId: number | null;
   nextCursorValue: number | null;
   hasNext: boolean;
+  hasFetched: boolean;
   isLoading: boolean;
   isLoadingMore: boolean;
   error: string | null;
@@ -51,6 +52,7 @@ const createInitialState = (): CommunityListState => ({
   nextCursorId: null,
   nextCursorValue: null,
   hasNext: false,
+  hasFetched: false,
   isLoading: false,
   isLoadingMore: false,
   error: null,
@@ -249,6 +251,7 @@ const CommunityView = ({ isAdmin, userId }: CommunityPageProps & { userId?: stri
         nextCursorId: isAppend ? previous.nextCursorId : null,
         nextCursorValue: isAppend ? previous.nextCursorValue : null,
         hasNext: isAppend ? previous.hasNext : false,
+        hasFetched: isAppend && previous.hasFetched,
       }));
 
       try {
@@ -286,6 +289,7 @@ const CommunityView = ({ isAdmin, userId }: CommunityPageProps & { userId?: stri
           nextCursorId: page.nextCursorId,
           nextCursorValue: page.nextCursorValue,
           hasNext: page.hasNext,
+          hasFetched: true,
           isLoading: false,
           isLoadingMore: false,
           error: null,
@@ -491,6 +495,9 @@ const CommunityView = ({ isAdmin, userId }: CommunityPageProps & { userId?: stri
   const activeListState = activeTab === 'all'
     ? mainState
     : activeTab === 'info' ? infoState : questionState;
+  const tabListState = activeTab === 'info' ? infoState : questionState;
+  const canShowEmptyList = tabListState.hasFetched && !tabListState.hasNext
+    && !tabListState.error && normalizedQuery === debouncedQuery;
 
   const showInquiryLink = activeTab !== 'all' && (activeTab === 'info' ? infoState : questionState).showInquiryLink;
 
@@ -513,6 +520,7 @@ const CommunityView = ({ isAdmin, userId }: CommunityPageProps & { userId?: stri
       return (
         <InfoTab
           posts={infoPostsFromApi}
+          canShowEmptyList={canShowEmptyList}
           sortKey={infoSortKey}
           onSortChange={setInfoSortKey}
           selectedTag={infoTag}
@@ -524,6 +532,7 @@ const CommunityView = ({ isAdmin, userId }: CommunityPageProps & { userId?: stri
       return (
         <QuestionTab
           posts={questionPostsFromApi}
+          canShowEmptyList={canShowEmptyList}
           sortKey={questionSortKey}
           onSortChange={setQuestionSortKey}
           selectedTag={questionTag}

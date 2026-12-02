@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { EmptyState } from '../../components/EmptyState';
 import PopUp from '../../components/Pop-up';
 import { Tabs } from '../../components/Tabs';
 import { useChatRooms, useClosedChatRoomsExit } from '../../hooks/useChatQuery';
@@ -11,7 +12,6 @@ import { ChatList } from './components/ChatList';
 import SortSelector from '../../components/SortSelector';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChatDeleteButton } from './components/ChatDeleteButton';
-import { ChatEmptyState } from './components/ChatEmptyState';
 import { GuestChatListView } from './components/GuestChatListView';
 
 type SortKey = 'all' | 'active' | 'closed';
@@ -240,7 +240,7 @@ const MemberChatListView = () => {
       }
     >
       {isChatRoomListEmpty && (
-        <ChatEmptyState message="대화중인 채팅이 없습니다." />
+        <EmptyState message="대화중인 채팅이 없습니다." />
       )}
 
       {/* 검색영역 */}
@@ -359,7 +359,7 @@ const MemberChatListView = () => {
             ))}
           </ul>
         ) : (
-          <ChatEmptyState message={emptyFilteredMessage} />
+          <EmptyState message={emptyFilteredMessage} />
         )
       )}
       

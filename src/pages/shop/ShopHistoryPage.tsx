@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { EmptyState } from '../../components/EmptyState';
 import PressableMotion from '../../components/PressableMotion';
 import SortSelector from '../../components/SortSelector';
 import { HeaderLayout } from '../../layouts/HeaderLayout';
@@ -63,33 +64,37 @@ export const ShopPointHistoryPage = () => {
     <HeaderLayout
       headerSlot={<MainHeader title='포인트 내역 확인' className='border-b border-gray-150' leftAction={{ onClick: handleBack }} />}
     >
-      <section className='flex flex-col gap-[20px] px-[25px] py-[25px]'>
-        <SortSelector sortKey={filter} sortLabels={filterLabels} onChange={setFilter} />
-        {query.isLoading && <p role='status' className='text-m-14 text-gray-750'>내역을 불러오는 중이에요.</p>}
-        {hasTransactions && (
-          <ul className='flex flex-col gap-[24px]'>
-            {transactions.map((transaction) => <HistoryRow key={transaction.id} transaction={transaction} />)}
-          </ul>
-        )}
+      <section className='py-[25px]'>
+        <div className='px-[25px]'>
+          <SortSelector sortKey={filter} sortLabels={filterLabels} onChange={setFilter} />
+        </div>
         {!hasTransactions && !query.isLoading && !query.isError && (
-          <p className='text-m-14 text-gray-750'>표시할 포인트 내역이 없어요.</p>
+          <EmptyState message='표시할 포인트 내역이 없어요.' />
         )}
-        {query.isError && <p role='alert' className='text-m-14 text-gray-750'>내역을 불러오지 못했어요.</p>}
-        {(showRetry || query.hasNextPage) && (
-          <PressableMotion
-            as='button'
-            type='button'
-            intensity='soft'
-            className='rounded-[10px] border border-gray-150 py-[10px] text-m-14 text-gray-750 disabled:opacity-50'
-            disabled={query.isFetching}
-            onClick={() => {
-              if (showRetry) void query.refetch();
-              else void query.fetchNextPage({ cancelRefetch: false });
-            }}
-          >
-            {query.isError ? '다시 시도' : '더 보기'}
-          </PressableMotion>
-        )}
+        <div className='mt-[20px] flex flex-col gap-[20px] px-[25px] empty:hidden'>
+          {query.isLoading && <p role='status' className='text-m-14 text-gray-750'>내역을 불러오는 중이에요.</p>}
+          {hasTransactions && (
+            <ul className='flex flex-col gap-[24px]'>
+              {transactions.map((transaction) => <HistoryRow key={transaction.id} transaction={transaction} />)}
+            </ul>
+          )}
+          {query.isError && <p role='alert' className='text-m-14 text-gray-750'>내역을 불러오지 못했어요.</p>}
+          {(showRetry || query.hasNextPage) && (
+            <PressableMotion
+              as='button'
+              type='button'
+              intensity='soft'
+              className='rounded-[10px] border border-gray-150 py-[10px] text-m-14 text-gray-750 disabled:opacity-50'
+              disabled={query.isFetching}
+              onClick={() => {
+                if (showRetry) void query.refetch();
+                else void query.fetchNextPage({ cancelRefetch: false });
+              }}
+            >
+              {query.isError ? '다시 시도' : '더 보기'}
+            </PressableMotion>
+          )}
+        </div>
       </section>
     </HeaderLayout>
   );

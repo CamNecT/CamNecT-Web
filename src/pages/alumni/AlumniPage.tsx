@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { AlumniApiResponse } from '../../api-types/alumniApiTypes';
 import { getAlumniList } from '../../api/alumni';
+import { EmptyState } from '../../components/EmptyState';
 import Button from '../../components/Button';
 import Category from '../../components/Category';
 import FilterHeader from '../../components/FilterHeader';
@@ -219,7 +220,7 @@ const MemberAlumniSearch = () => {
             </div>
           )}
           {!searchError && !isSearching && !hasNextPage && visibleList.length === 0 && (
-            <p className='py-[20px] text-center text-r-14'>검색 조건에 맞는 동문이 없습니다.</p>
+            <EmptyState message='검색 조건에 맞는 동문이 없습니다.' />
           )}
           {!searchError && visibleList.map((alumni) => (
             <div

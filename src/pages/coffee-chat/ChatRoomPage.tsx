@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
 // [모바일 LAN UI 테스트 전용] 아래 import 활성화
 // import { isStompEnabled } from "../../api/stompClient";
+import { EmptyState } from '../../components/EmptyState';
 import BottomSheetIcon from '../../components/BottomSheetModal/Icon';
 import Icon from "../../components/Icon";
 import { LinkifiedText } from "../../components/LinkifiedText";
@@ -859,6 +860,9 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                 )}
 
                 {/* 메시지 리스트 영역 */}
+                {!isLoading && chatRoomData && isSearching && roomSearchQuery.trim() && localMessages.length === 0 && (
+                    <EmptyState message='검색 결과가 없습니다.' />
+                )}
                 <div className="flex flex-col mt-[40px] px-[25px] select-none">
                     {localMessages.map((msg, index) => {
                         const isMe = String(msg.senderId) === myId;
