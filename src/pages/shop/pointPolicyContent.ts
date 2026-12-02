@@ -41,6 +41,12 @@ export const earningItems: PointPolicyItem[] = [
 
 export const spendingItems: PointPolicyItem[] = [
   {
+    title: '질문 열람권 구매',
+    description: '답변이 채택된 유료 열람 대상 질문의 열람권 구매 시',
+    pointLabel: '-100',
+    unit: 'Point',
+  },
+  {
     title: '기프티콘 교환',
     description: '상품별 필요 포인트와 교환 수량에 따라 차감',
     pointLabel: '상품별 상이',
@@ -58,6 +64,9 @@ export const earningNotes = [
 ];
 
 export const spendingNotes = [
+  '유료 열람 대상 질문도 답변이 채택되기 전에는 로그인한 회원이라면 무료로 열람할 수 있습니다.',
+  '질문 작성자, 채택된 답변 작성자 및 열람권을 이미 구매한 회원은 추가 포인트 차감 없이 열람할 수 있습니다.',
   '기프티콘 교환 시 휴대전화 번호 인증이 필요할 수 있습니다.',
   '기프티콘 교환 신청 접수 시 포인트가 차감되며, 처리 결과는 주문 내역에서 확인할 수 있습니다.',
+  '포인트 정책은 운영 상황에 따라 언제든지 변경될 수 있습니다.',
 ];
