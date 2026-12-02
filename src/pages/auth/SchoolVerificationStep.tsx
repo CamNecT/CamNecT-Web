@@ -5,8 +5,10 @@ import type { SchoolDocType } from "../../api-types/authApiTypes";
 import { requestSchoolVerification, requestSchoolVerificationPresign } from "../../api/auth";
 import Button from "../../components/Button";
 import ButtonWhite from "../../components/ButtonWhite";
+import SingleInput from "../../components/common/SingleInput";
 import Icon from "../../components/Icon";
 import PopUp from "../../components/Pop-up";
+import CheckBoxToggle from "../../components/Toggle/CheckBoxToggle";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useSignupStore } from "../../store/useSignupStore";
 import { uploadFileToS3 } from "../../utils/s3Upload";
@@ -14,6 +16,13 @@ import { uploadFileToS3 } from "../../utils/s3Upload";
 interface SchoolVerificationStepProps {
     onNext: () => void;
 }
+
+// 학번 9자리 검사 결과 (앞 4자리 = 입학년도라 올해보다 뒤일 수 없음)
+const getStudentNoError = (value: string): 'length' | 'year' | null => {
+    if (value.length >= 4 && Number(value.slice(0, 4)) > new Date().getFullYear()) return 'year';
+    if (!/^\d{9}$/.test(value)) return 'length';
+    return null;
+};
 
 // 학교 인증 자료 제출 화면
 export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) => {
@@ -25,6 +34,9 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
     const [showSizeErrorPopUp, setShowSizeErrorPopUp] = useState(false);
     const [docType, setDocType] = useState<SchoolDocType>('ENROLLMENT_CERTIFICATE');
     const [isSubmitting, setIsSubmitting] = useState(false); // 전체 제출 상태 관리
+    const [isStudentNoMissing, setIsStudentNoMissing] = useState(false); // 첨부 서류에 학번이 없음 체크
+    const [studentNo, setStudentNo] = useState("");
+    const [isStudentNoTouched, setIsStudentNoTouched] = useState(false);
 
     const { verificationFile, setVerificationFile, isVerificationSubmitted, setIsVerificationSubmitted } = useSignupStore(
         useShallow((state) => {
@@ -79,6 +91,20 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
         setShowPreview(false);
     };
 
+    // 학번 입력 : 숫자만, 최대 9자리
+    const handleStudentNoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        setStudentNo(event.target.value.replace(/\D/g, "").slice(0, 9));
+    };
+
+    const studentNoError = getStudentNoError(studentNo);
+    // 체크했으면 학번이 유효해야 제출 가능
+    const isStudentNoReady = !isStudentNoMissing || studentNoError === null;
+    // 입학년도 오류는 바로, 자릿수 부족은 입력칸을 벗어난 뒤에만 안내
+    const studentNoErrorMessage =
+        studentNoError === 'year' ? "학번 앞 4자리(입학년도)를 다시 확인해 주세요"
+        : studentNoError === 'length' && isStudentNoTouched && studentNo !== "" ? "학번 9자리를 입력해 주세요"
+        : undefined;
+
     const handleShowPopup = () => {
         setShowPopUp(true);
     };
@@ -129,9 +155,10 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
 
             // Step 3: 백엔드에 업로드 완료 및 검증 요청
             await verifyRequestMutation.mutateAsync({
-                userId,
                 docType: docType,
-                documentKey: presignData.fileKey
+                documentKey: presignData.fileKey,
+                // 체크한 경우에만 학번 전송 (미체크 시 null)
+                studentNo: isStudentNoMissing ? studentNo : null
             });
 
             // 모든 단계 성공 시
@@ -151,12 +178,20 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
             </h1>
 
             <h2 className="pt-[10px] text-m-14 text-gray-750 tracking-[-0.56px] leading-[140%]">
-                {docType === 'GRADUATION_CERTIFICATE' 
-                    ? "졸업증명서를 첨부해주세요" 
-                    : "학생증, 재학증명서 또는 등록금 납부서를 첨부해주세요"}
+                {docType === 'GRADUATION_CERTIFICATE'
+                    ? "학생증, 학력조회 화면 또는 졸업 · 학위증명서를 첨부해주세요"
+                    : "학생증, 학력조회 화면 또는 재학 · 휴학증명서를 첨부해주세요"}
                 <br/>
                 인증에 사용되며 인증완료후에 폐기됩니다
             </h2>
+
+            <ul className="pt-[12px] flex flex-col gap-[4px] text-r-12 text-gray-650 tracking-[-0.48px] leading-[140%] break-keep">
+                <li>· <span className="text-m-12 text-gray-900 mr-[1.25px]">이름 · 학과 · 학번(입학년도)</span>만 보이게 첨부해 주세요</li>
+                <li>· 학력조회 : 학사정보시스템 → 학적 → 학적관리 → 학력조회</li>
+                {docType === 'GRADUATION_CERTIFICATE' && (
+                    <li>· 학력조회 화면은 학적상태까지 보이게 캡처해 주세요</li>
+                )}
+            </ul>
 
             <p className="pt-[29px] text-m-16 text-gray-750 tracking-[-0.56px] leading-[140%]">파일첨부</p>
             
@@ -207,6 +242,37 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
                     </div>
                 )}
             </div>
+
+            <button
+                type="button"
+                onClick={() => setIsStudentNoMissing((prev) => !prev)}
+                disabled={isVerificationSubmitted || isSubmitting}
+                aria-pressed={isStudentNoMissing}
+                className="mt-[16px] flex items-center gap-[8px] w-full text-left disabled:opacity-50"
+            >
+                {/* pointer-events-none : 버튼 클릭으로만 토글 */}
+                <CheckBoxToggle checked={isStudentNoMissing} readOnly tabIndex={-1} className="pointer-events-none flex-none" />
+                <span className="text-r-14 text-gray-750 tracking-[-0.56px] leading-[140%]">
+                    [선택] 첨부한 서류에 학번(입학년도)이 없어요
+                </span>
+            </button>
+
+            {isStudentNoMissing && (
+                <SingleInput
+                    className="pt-[10px]"
+                    name="studentNo"
+                    value={studentNo}
+                    onChange={handleStudentNoChange}
+                    onBlur={() => setIsStudentNoTouched(true)}
+                    placeholder="학번 9자리 입력 (예: 202412345)"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={9}
+                    disabled={isVerificationSubmitted || isSubmitting}
+                    error={studentNoErrorMessage}
+                    aria-label="학번 9자리"
+                />
+            )}
             
             <div className="flex-1" />
 
@@ -215,7 +281,7 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
                     <ButtonWhite 
                         label={isSubmitting ? "제출 중..." : "인증 요청"} 
                         onClick={handleShowPopup} 
-                        disabled={(!verificationFile) || isVerificationSubmitted || isSubmitting}
+                        disabled={(!verificationFile) || !isStudentNoReady || isVerificationSubmitted || isSubmitting}
                     />
                     <Button 
                         disabled={!isVerificationSubmitted || isSubmitting}

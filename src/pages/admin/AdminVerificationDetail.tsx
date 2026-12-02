@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { requestAdminVerificationDownloadUrl, requestAdminVerificationProcess } from "../../api/auth";
+import { useNavigate, useParams } from "react-router-dom";
+import { requestAdminVerificationDetail, requestAdminVerificationDownloadUrl, requestAdminVerificationProcess } from "../../api/auth";
 import BottomSheetModal from "../../components/BottomSheetModal/BottomSheetModal";
 import Button from "../../components/Button";
 import SingleInput from "../../components/common/SingleInput";
@@ -10,17 +10,18 @@ import Icon from "../../components/Icon";
 import PopUp from "../../components/Pop-up";
 import { MainHeader } from "../../layouts/headers/MainHeader";
 import { useAuthStore } from "../../store/useAuthStore";
+import { formatStudentLabel } from "../../utils/formatStudent";
 
 export const AdminVerificationDetail = () => {
 
-    const location = useLocation();
     const navigate = useNavigate();
-    const item = location.state?.itemData; 
+    const { id } = useParams(); // /admin/school-verification/:id
     const queryClient = useQueryClient();
 
     // 현재 관리자(로그인된 유저)의 ID 가져오기
     const adminId = useAuthStore((state) => Number(state.user!.id));
-    const submissionId = Number(item?.id);
+    const submissionId = Number(id);
+    const hasSubmissionId = Number.isInteger(submissionId) && submissionId > 0;
     
     const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
     const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
@@ -50,12 +51,25 @@ export const AdminVerificationDetail = () => {
         isEntryYearValid(approveForm.studentNo) && 
         approveForm.majorId !== "";
     
-    // 인증서 파일 다운로드 URL 호출
-    const { data: verificationFile, isLoading, isError } = useQuery({
-        queryKey: ['verificationFile', item?.id],
-        queryFn: () => requestAdminVerificationDownloadUrl({ submissionId: submissionId }),
-        enabled: !!item?.id, // id(pathparameter)가 있어야 실행
+    // 인증 요청 상세 조회 (아이디, 이메일, 파일명, 신청자가 입력한 학번)
+    const { data: detail, isLoading: isDetailLoading, isError: isDetailError } = useQuery({
+        queryKey: ['verificationDetail', submissionId],
+        queryFn: () => requestAdminVerificationDetail({ submissionId }),
+        enabled: hasSubmissionId, // id(pathparameter)가 있어야 실행
     })
+
+    // 인증서 파일 다운로드 URL 호출
+    const { data: verificationFile, isLoading: isFileLoading, isError: isFileError } = useQuery({
+        queryKey: ['verificationFile', submissionId],
+        queryFn: () => requestAdminVerificationDownloadUrl({ submissionId: submissionId }),
+        enabled: hasSubmissionId, // id(pathparameter)가 있어야 실행
+    })
+
+    const isLoading = isDetailLoading || isFileLoading;
+    const isError = isDetailError || isFileError;
+
+    // 신청자가 입력한 학번 → "24학번" (미입력이면 빈 문자열)
+    const studentLabel = formatStudentLabel(detail?.submittedStudentNo ?? undefined);
 
     // 인증서 심사 mutation
     const verifyMutation = useMutation({
@@ -117,7 +131,7 @@ export const AdminVerificationDetail = () => {
     
     return (
         <div className="flex flex-col h-full bg-white">
-            <MainHeader title="재학증명서 상세페이지" />
+            <MainHeader title="학교 인증 상세페이지" />
 
             <section className="flex flex-col gap-[20px] px-5">
                 <div className="flex py-4 pt-[20px]">
@@ -129,12 +143,22 @@ export const AdminVerificationDetail = () => {
                     
                         {/* 유저 정보 */}
                         <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-                            <span
-                                className="break-words text-b-20 text-gray-900 [overflow-wrap:anywhere]"
-                                style={{ letterSpacing: '-0.8px' }}
-                            >
-                                {item?.userId || "Unknown"}
-                            </span>
+                            <div className="flex min-w-0 items-baseline gap-[6px]">
+                                <span
+                                    className="min-w-0 break-words text-b-20 text-gray-900 [overflow-wrap:anywhere]"
+                                    style={{ letterSpacing: '-0.8px' }}
+                                >
+                                    {detail?.username || "Unknown"}
+                                </span>
+                                {studentLabel && (
+                                    <span
+                                        className="flex-none text-m-16 text-gray-650"
+                                        style={{ letterSpacing: '-0.4px' }}
+                                    >
+                                        {studentLabel}
+                                    </span>
+                                )}
+                            </div>
                             {/* 전화번호 주석 처리 및 이메일 표시 */}
                             {/* <span
                                 className="text-gray-750 text-m-16 font-medium"
@@ -146,7 +170,7 @@ export const AdminVerificationDetail = () => {
                                 className="break-words text-m-16 font-medium text-gray-750 [overflow-wrap:anywhere]"
                                 style={{ letterSpacing: '-0.4px' }}
                             >
-                                {item?.email}
+                                {detail?.email}
                             </span>
                         </div>
                     </div>
@@ -157,7 +181,7 @@ export const AdminVerificationDetail = () => {
                         <Icon name="folder" className="flex-none"/>
                         <div className="flex-1 min-w-0">
                             <p className="text-r-14 text-gray-900 break-all">
-                                {item?.originalFilename || "인증서 파일"}
+                                {detail?.originalFilename || "인증서 파일"}
                             </p>
                         </div>
                         <button
