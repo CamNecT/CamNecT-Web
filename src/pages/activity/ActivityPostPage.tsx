@@ -1,4 +1,4 @@
-import { Fragment, useState, useMemo } from 'react';
+import { Fragment, useEffect, useRef, useState, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Category from '../../components/Category';
 import BottomSheetIcon from '../../components/BottomSheetModal/Icon';
@@ -33,7 +33,7 @@ import CommentListItem from '../community/components/CommentItem';
 import { useCommentActions } from '../community/hooks/useCommentActions';
 import { mapFlatCommentsToTree } from '../../utils/communityMapper';
 import type { CommentItem } from '../../types/community';
-import type { ActivityCommentItem } from '../../api-types/activityApiTypes';
+import type { ActivityCommentItem, ActivityCommentListResponse } from '../../api-types/activityApiTypes';
 import { useCommunityErrorPopup } from '../community/hooks/useCommunityErrorPopup';
 import GuestLoginModal from '../../components/guest/GuestLoginModal';
 import GuestContentBlur from '../../components/guest/GuestContentBlur';
@@ -197,6 +197,13 @@ const ActivityPostContent = ({
   // 루트 댓글별로 답글 더보기에서 추가 조회한 답글 (댓글 목록은 루트당 답글을 최대 20개까지만 포함)
   const [loadedReplies, setLoadedReplies] = useState<Record<number, LoadedReplyPage>>({});
   const [loadingReplyParentId, setLoadingReplyParentId] = useState<number | null>(null);
+  // 답글 작성 직후 이어서 조회할 때 최신 추가 조회 결과를 읽기 위한 참조
+  const loadedRepliesRef = useRef(loadedReplies);
+  useEffect(() => {
+    loadedRepliesRef.current = loadedReplies;
+  }, [loadedReplies]);
+  // 추가 조회 결과를 비운 뒤 늦게 도착한 답글 더보기 응답을 버리기 위한 값 (비울 때마다 증가)
+  const replyGenerationRef = useRef(0);
 
   // 댓글 목록 응답의 루트별 답글 추가 조회 정보
   const serverReplyPages = useMemo(() => {
@@ -222,11 +229,14 @@ const ActivityPostContent = ({
     if (!replyPage?.hasNext || replyPage.nextCursorId === null || loadingReplyParentId !== null) return;
 
     setLoadingReplyParentId(parentCommentId);
+    const generation = replyGenerationRef.current;
     try {
       const response = await getActivityCommentReplies(activityId, parentCommentId, {
         cursorId: replyPage.nextCursorId,
         size: REPLY_PAGE_SIZE,
       });
+      // 응답을 기다리는 동안 추가 조회 결과가 비워졌다면, 이 응답을 붙이면 중간 답글이 빠지므로 무시
+      if (generation !== replyGenerationRef.current) return;
       setLoadedReplies((prev) => ({
         ...prev,
         [parentCommentId]: {
@@ -244,6 +254,7 @@ const ActivityPostContent = ({
 
   // 작성/수정/삭제 후 댓글 목록을 다시 불러오면 해당 스레드의 추가 조회 결과를 비우고 서버의 replyPages 기준으로 다시 제공
   const resetLoadedRepliesOf = (commentId: number) => {
+    replyGenerationRef.current += 1;
     setLoadedReplies((prev) => {
       const parentId = prev[commentId]
         ? commentId
@@ -256,6 +267,73 @@ const ActivityPostContent = ({
       delete next[parentId];
       return next;
     });
+  };
+
+  // 답글 수정 후에는 개수나 순서가 바뀌지 않으므로, 펼쳐 둔 답글은 유지하고 수정한 내용만 반영
+  const updateLoadedReplyContent = (commentId: number, content: string) => {
+    setLoadedReplies((prev) => {
+      const parentId = Object.keys(prev)
+        .map(Number)
+        .find((id) => prev[id].items.some((reply) => reply.commentId === commentId));
+      if (parentId === undefined) return prev;
+
+      return {
+        ...prev,
+        [parentId]: {
+          ...prev[parentId],
+          items: prev[parentId].items.map((reply) =>
+            reply.commentId === commentId ? { ...reply, content } : reply,
+          ),
+        },
+      };
+    });
+  };
+
+  // 답글 작성 후 방금 쓴 답글이 보이도록, 화면에 있는 마지막 답글 다음부터 이어서 조회
+  const revealCreatedReply = async (
+    rootId: number,
+    createdId: number,
+    latestPages: ActivityCommentListResponse[],
+  ) => {
+    const previewReplies = latestPages
+      .flatMap((page) => page.data.items)
+      .filter((item) => item.parentCommentId === rootId);
+    let knownReplies = [...previewReplies, ...(loadedRepliesRef.current[rootId]?.items ?? [])];
+    // 이미 화면에 있으면 추가 조회 없이 종료
+    if (knownReplies.some((reply) => reply.commentId === createdId)) return;
+    const generation = replyGenerationRef.current;
+
+    setLoadingReplyParentId(rootId);
+    try {
+      // 그사이 다른 답글이 많이 달린 경우를 고려해 새 답글이 나올 때까지 이어서 조회
+      for (let count = 0; count < 5; count += 1) {
+        if (knownReplies.some((reply) => reply.commentId === createdId)) return;
+        const lastReply = knownReplies[knownReplies.length - 1];
+        if (!lastReply) return;
+
+        const response = await getActivityCommentReplies(activityId, rootId, {
+          cursorId: lastReply.commentId,
+          size: REPLY_PAGE_SIZE,
+        });
+        if (generation !== replyGenerationRef.current) return;
+
+        knownReplies = [...knownReplies, ...response.data.items];
+        setLoadedReplies((prev) => ({
+          ...prev,
+          [rootId]: {
+            items: [...(prev[rootId]?.items ?? []), ...response.data.items],
+            nextCursorId: response.data.nextCursorId,
+            hasNext: response.data.hasNext,
+          },
+        }));
+        if (!response.data.hasNext) return;
+      }
+    } catch (error) {
+      // 답글 작성은 이미 성공했으므로 이어서 조회만 실패 안내 (답글 더보기로 다시 볼 수 있음)
+      showCommunityError(error, 'commentList');
+    } finally {
+      setLoadingReplyParentId(null);
+    }
   };
 
   const commentItemsFromApi = useMemo(() => {
@@ -310,12 +388,15 @@ const ActivityPostContent = ({
           numericParentId !== null && Number.isInteger(numericParentId) && numericParentId > 0
             ? numericParentId
             : null;
-        await createActivityComment(activityId, {
+        const created = await createActivityComment(activityId, {
           content,
           parentCommentId: validParentId,
         });
-        await refetchComments();
-        if (validParentId !== null) resetLoadedRepliesOf(validParentId);
+        const { data: latestComments } = await refetchComments();
+        // 펼쳐 둔 답글은 유지하고 방금 쓴 답글을 이어서 조회
+        if (validParentId !== null) {
+          await revealCreatedReply(validParentId, created.data.commentId, latestComments?.pages ?? []);
+        }
         return true;
       } catch (error) {
         showCommunityError(error, 'commentCreate');
@@ -339,7 +420,7 @@ const ActivityPostContent = ({
       try {
         await updateActivityComment(numericCommentId, { content });
         await refetchComments();
-        resetLoadedRepliesOf(numericCommentId);
+        updateLoadedReplyContent(numericCommentId, content);
       } catch (error) {
         showCommunityError(error, 'commentUpdate');
       }
