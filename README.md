@@ -174,6 +174,7 @@ CamNecT는 동문 탐색과 포트폴리오 공유, 커뮤니티, 대외활동 �
 | 언어 · UI         | TypeScript, React 19, Vite, React Router |
 | 스타일 · 인터랙션 | Tailwind CSS v4, Framer Motion           |
 | 데이터 · 상태     | TanStack Query, Axios, Zustand           |
+| 텍스트 · 링크     | Linkify (`linkifyjs`, `linkify-react`)   |
 | 실시간 · 푸시     | STOMP, SockJS, Firebase Cloud Messaging  |
 | 폼 · 품질         | React Hook Form, Zod, ESLint             |
 
