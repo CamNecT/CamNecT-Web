@@ -10,6 +10,7 @@ import SingleInput from '../../components/common/SingleInput';
 import PopUp from '../../components/Pop-up';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useSignupStore } from '../../store/useSignupStore';
+import { EmailDeliveryHint } from './components/EmailDeliveryHint';
 import { z } from './zod';
 
 interface EmailVerificationStepProps {
@@ -174,16 +175,15 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
                 </h1>
 
                 <div className="flex-1 overflow-y-auto space-y-[20px] pt-[40px] scrollbar-hide">
-                    {/* 이메일 인증 : 인증요청 버튼은 action 슬롯에 넣어 인풋과 자동 정렬 */}
                     <SingleInput
                         label='이메일 인증'
                         placeholder='이메일을 입력해 주세요'
-                        {...register("email")} // name, onChange, onBlur, ref를 한 번에 input에 연결
+                        {...register("email")}
                         readOnly={isEmailLocked}
                         tabIndex={isEmailLocked ? -1 : undefined}
                         inputClassName="read-only:bg-gray-50 read-only:text-gray-750 read-only:focus:border-gray-150 read-only:pointer-events-none read-only:caret-transparent"
-                        error={errors.email?.message} // zod 검증 실패 시 에러 문자열, 통과 시 undefined
-                        successMessage={emailSent ? "메일이 전송되었습니다. 메일함을 확인해 주세요!" : ""}
+                        error={errors.email?.message}
+                        successMessage={emailSent ? "인증 메일이 전송되었습니다." : ""}
                         action={
                             <Button
                                 label="인증요청"
@@ -191,29 +191,32 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
                                 className="w-[74px] h-[48px] rounded-[5px] disabled:text-white"
                                 type="button"
                                 loading={emailRequestMutation.isPending}
-                                disabled={!emailValue || !!errors.email} // 이메일 값 || 에러 있으면 버튼 비활성화
+                                disabled={!emailValue || !!errors.email}
                                 onClick={handleEmailRequest}
                             />
                         }
                     />
 
-                    {/* 인증번호 : 인증하기 버튼도 동일하게 action 슬롯으로 정렬 */}
-                    <SingleInput
-                        placeholder="인증 번호 6자리를 입력해 주세요"
-                        {...register("verificationCode")}
-                        error={errors.verificationCode?.message}
-                        action={
-                            <Button
-                                onClick={handleEmailVerify}
-                                label="인증하기"
-                                font="m-16"
-                                loading={emailVerifyMutation.isPending}
-                                className="w-[74px] h-[48px] rounded-[5px] disabled:text-white"
-                                type="button"
-                                disabled={!emailSent || codeValue.length !== 6}
-                            />
-                        }
-                    />
+                    <div className="flex flex-col gap-[8px]">
+                        <SingleInput
+                            placeholder="인증 번호 6자리를 입력해 주세요"
+                            {...register("verificationCode")}
+                            aria-describedby="signup-email-delivery-hint"
+                            error={errors.verificationCode?.message}
+                            action={
+                                <Button
+                                    onClick={handleEmailVerify}
+                                    label="인증하기"
+                                    font="m-16"
+                                    loading={emailVerifyMutation.isPending}
+                                    className="w-[74px] h-[48px] rounded-[5px] disabled:text-white"
+                                    type="button"
+                                    disabled={!emailSent || codeValue.length !== 6}
+                                />
+                            }
+                        />
+                        <EmailDeliveryHint id="signup-email-delivery-hint" />
+                    </div>
                 </div>
 
                 <div className="h-[40px] flex-none" />
@@ -240,10 +243,10 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
                 />
             )}
 
-            <PopUp 
-                isOpen={emailRequestMutation.isPending} 
-                type="loading" 
-                title="인증번호를 전송하고 있습니다..." 
+            <PopUp
+                isOpen={emailRequestMutation.isPending}
+                type="loading"
+                title="인증번호를 전송하고 있습니다..."
             />
         </form> 
     )

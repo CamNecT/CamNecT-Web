@@ -22,6 +22,7 @@ import {
 } from "../../../constants/serverErrors/authErrors";
 import { getServerErrorCode } from "../../../utils/getServerErrorCode";
 import { z } from "../zod";
+import { EmailDeliveryHint } from "./EmailDeliveryHint";
 
 interface FindPwFormProps {
     isPasswordResetStep: boolean;
@@ -527,26 +528,29 @@ export const FindPwForm = ({isPasswordResetStep, onCodeVerified}: FindPwFormProp
                             />
 
                             {isCodeSent && (
-                                // 인증번호 : 재발송 버튼도 action 슬롯으로 통일
-                                <SingleInput
-                                    placeholder="인증번호를 입력해 주세요"
-                                    disabled={isCodeVerified || codeAttemptsCount >= MAX_CODE_ATTEMPTS}
-                                    {...registerEmail("verificationCode", {
-                                        onChange: handleVerificationCodeChange,
-                                    })}
-                                    error={verificationCodeErrorMessage}
-                                    action={
-                                        <Button
-                                            label="재발송"
-                                            font="m-16"
-                                            className="w-[74px] h-[48px] rounded-[5px] disabled:text-white"
-                                            type="button"
-                                            loading={sendCodeMutation.isPending}
-                                            disabled={isCodeVerified}
-                                            onClick={handleResendCode}
-                                        />
-                                    }
-                                />
+                                <div className="flex flex-col gap-[8px]">
+                                    <SingleInput
+                                        placeholder="인증번호를 입력해 주세요"
+                                        aria-describedby="password-email-delivery-hint"
+                                        disabled={isCodeVerified || codeAttemptsCount >= MAX_CODE_ATTEMPTS}
+                                        {...registerEmail("verificationCode", {
+                                            onChange: handleVerificationCodeChange,
+                                        })}
+                                        error={verificationCodeErrorMessage}
+                                        action={
+                                            <Button
+                                                label="재발송"
+                                                font="m-16"
+                                                className="w-[74px] h-[48px] rounded-[5px] disabled:text-white"
+                                                type="button"
+                                                loading={sendCodeMutation.isPending}
+                                                disabled={isCodeVerified}
+                                                onClick={handleResendCode}
+                                            />
+                                        }
+                                    />
+                                    <EmailDeliveryHint id="password-email-delivery-hint" />
+                                </div>
                             )}
                         </div>
                     </div>
@@ -586,9 +590,9 @@ export const FindPwForm = ({isPasswordResetStep, onCodeVerified}: FindPwFormProp
                 />
             )}
 
-            <PopUp 
-                isOpen={sendCodeMutation.isPending || verifyCodeMutation.isPending || resetPasswordMutation.isPending} 
-                type="loading" 
+            <PopUp
+                isOpen={sendCodeMutation.isPending || verifyCodeMutation.isPending || resetPasswordMutation.isPending}
+                type="loading"
             />
         </>
     );
