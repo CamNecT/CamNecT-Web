@@ -1,27 +1,36 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import type { AlumniProfileTag } from '../../../api-types/alumniApiTypes';
 import BottomSheetModal from '../../../components/BottomSheetModal/BottomSheetModal';
 import Button from '../../../components/Button';
 import Card from '../../../components/Card';
 import Category from '../../../components/Category';
+import type { CoffeeChatSubmitPayload } from '../../../types/alumni/alumniTypes';
 
 type CoffeeChatModalProps = {
   isOpen: boolean;
   onClose: () => void;
-  categories: string[];
-  onSubmit?: (payload: { categories: string[]; message: string }) => Promise<boolean | void> | boolean | void;
+  interestTags: AlumniProfileTag[];
+  onSubmit: (payload: CoffeeChatSubmitPayload) => Promise<boolean>;
   isSubmitting?: boolean;
+};
+
+const tagCategoryLabels: Record<string, string> = {
+  field_major: '전공',
+  job_skill: '직무·스킬',
+  activity_spec: '대외활동·스펙',
+  certificate_interest: '자격증·관심사',
+  community: '커뮤니티',
 };
 
 // 커피챗 요청을 작성하는 바텀시트 모달.
 const CoffeeChatModal = ({
   isOpen,
   onClose,
-  categories,
+  interestTags,
   onSubmit,
   isSubmitting = false,
 }: CoffeeChatModalProps) => {
-  // 선택된 카테고리와 메시지는 로컬 상태로 관리합니다.
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedTagIds, setSelectedTagIds] = useState<number[]>([]);
   const [message, setMessage] = useState('');
   // 모바일 키보드가 열릴 때 바텀 인셋을 보정합니다.
   const [keyboardInset, setKeyboardInset] = useState(0);
@@ -48,15 +57,24 @@ const CoffeeChatModal = ({
     };
   }, [isOpen]);
 
-  // 최소 조건 충족 여부 및 글자수 표시.
-  const isSubmitEnabled = message.trim().length > 0;
+  const availableTagIds = new Set(interestTags.map((tag) => tag.id));
+  const hasUnavailableSelection = selectedTagIds.some((id) => !availableTagIds.has(id));
+  const isSubmitEnabled = message.trim().length > 0 && !hasUnavailableSelection;
   const countText = useMemo(() => `${message.length}/${maxLength}`, [message.length]);
 
-  // 카테고리 활성/비활성 토글.
-  const handleToggleCategory = (category: string) => {
-    setSelectedCategories((prev) =>
-      prev.includes(category) ? prev.filter((item) => item !== category) : [...prev, category],
+  const toggleTag = (id: number) => {
+    setSelectedTagIds((previous) =>
+      previous.includes(id) ? previous.filter((selectedId) => selectedId !== id) : [...previous, id],
     );
+  };
+
+  const getTagLabel = ({ id, name, categoryCode }: AlumniProfileTag) => {
+    const otherTagsWithSameName = interestTags.filter((tag) => tag.id !== id && tag.name === name);
+    if (otherTagsWithSameName.length === 0) return name;
+
+    const category = tagCategoryLabels[categoryCode] ?? categoryCode;
+    const sameCategory = otherTagsWithSameName.some((tag) => tag.categoryCode === categoryCode);
+    return sameCategory ? `${name} (${category} #${id})` : `${name} (${category})`;
   };
 
   // 입력 길이 제한 적용.
@@ -70,16 +88,14 @@ const CoffeeChatModal = ({
     // 요청 처리 중 커피챗 재요청 방지로직
     if (!isSubmitEnabled || isSubmitting) return;
     try {
-      const result = await onSubmit?.({ categories: selectedCategories, message });
-      if (result === false) return;
-      onClose();
+      if (await onSubmit({ tagIds: selectedTagIds, message })) onClose();
     } catch {
       // keep modal open on error
     }
   };
 
   return (
-    <BottomSheetModal isOpen={isOpen} onClose={onClose}>
+    <BottomSheetModal isOpen={isOpen} onClose={onClose} closeDisabled={isSubmitting}>
       <div
         className='flex flex-col [gap:clamp(24px,8cqw,36px)] overflow-y-auto h-full'
         style={{
@@ -94,42 +110,36 @@ const CoffeeChatModal = ({
           <div className='flex flex-col gap-[15px]'>
             <span className='text-sb-18 text-[color:var(--ColorBlack,#202023)]'>요청 분야</span>
             <div className='flex flex-wrap gap-[10px]'>
-              {categories.map((category) => {
-                const isActive = selectedCategories.includes(category);
-                const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    handleToggleCategory(category);
-                  }
-                };
-
-                if (isActive) {
-                  return (
-                    <button
-                      key={category}
-                      type='button'
-                      onClick={() => handleToggleCategory(category)}
-                      onKeyDown={handleKeyDown}
-                      className='inline-flex h-[24px] items-center justify-center align-middle p-0'
-                    >
-                      <Category label={category} />
-                    </button>
-                  );
-                }
-
+              {interestTags.map((tag) => {
+                const isActive = selectedTagIds.includes(tag.id);
+                const label = getTagLabel(tag);
                 return (
                   <button
-                    key={category}
+                    key={tag.id}
                     type='button'
-                    onClick={() => handleToggleCategory(category)}
-                    onKeyDown={handleKeyDown}
-                    className='inline-flex h-[24px] items-center justify-center rounded-[5px] border border-[var(--ColorGray2,#A1A1A1)] bg-[var(--ColorGray1,#ECECEC)] px-[10px] text-r-12 font-normal leading-[24px] opacity-100 text-[color:var(--ColorGray2,#A1A1A1)] box-border'
+                    aria-pressed={isActive}
+                    onClick={() => toggleTag(tag.id)}
+                    className={isActive
+                      ? 'inline-flex h-[24px] items-center justify-center align-middle p-0'
+                      : 'inline-flex h-[24px] items-center justify-center rounded-[5px] border border-[var(--ColorGray2,#A1A1A1)] bg-[var(--ColorGray1,#ECECEC)] px-[10px] text-r-12 font-normal leading-[24px] opacity-100 text-[color:var(--ColorGray2,#A1A1A1)] box-border'}
                   >
-                    {category}
+                    {isActive ? <Category label={label} /> : label}
                   </button>
                 );
               })}
             </div>
+            {hasUnavailableSelection && (
+              <div className='flex flex-col items-start gap-2 text-r-14 text-gray-750'>
+                <p role='alert'>선택한 요청 분야 중 더 이상 사용할 수 없는 항목이 있어요.</p>
+                <button
+                  type='button'
+                  className='text-primary underline'
+                  onClick={() => setSelectedTagIds((previous) => previous.filter((id) => availableTagIds.has(id)))}
+                >
+                  사용할 수 없는 분야 선택 해제
+                </button>
+              </div>
+            )}
           </div>
 
           <div className='flex flex-col gap-[15px]'>
