@@ -1,3 +1,5 @@
+import type { AlumniProfileTag } from '../../api-types/alumniApiTypes';
+
 export type AlumniProfile = {
   id: string;
   userId: string;
@@ -45,4 +47,13 @@ export type AlumniProfile = {
   intro: string;
   followingCount: number;
   followerCount: number;
+};
+
+export type AlumniDetailProfile = AlumniProfile & {
+  interestTags: AlumniProfileTag[];
+};
+
+export type CoffeeChatSubmitPayload = {
+  tagIds: number[];
+  message: string;
 };

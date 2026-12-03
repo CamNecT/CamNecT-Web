@@ -1,5 +1,5 @@
-import type { AlumniApiItem, AlumniProfileDetail } from "../api-types/alumniApiTypes";
-import type { AlumniProfile } from "../types/alumni/alumniTypes";
+import type { AlumniApiItem, AlumniProfileDetail, AlumniProfileTag } from "../api-types/alumniApiTypes";
+import type { AlumniDetailProfile, AlumniProfile } from "../types/alumni/alumniTypes";
 import { mapMajorIdToName } from "./majorMapper";
 import { formatTimeAgo } from "./formatDate";
 import { formatEducationSchoolName } from "../constants/institutionCampusMapping";
@@ -107,7 +107,7 @@ export const EDUCATION_STATUS_KR: Record<string, string> = {
 
 export const mapAlumniProfileDetailToProfile = (
   detail: AlumniProfileDetail
-): AlumniProfile => {
+): AlumniDetailProfile => {
   const userIdString = String(detail.userId);
   const showEducation =
     detail.basics.isEducationVisible && detail.educations.length > 0;
@@ -115,6 +115,12 @@ export const mapAlumniProfileDetailToProfile = (
     detail.basics.isExperienceVisible && detail.experience.length > 0;
   const showCertificates =
     detail.basics.isCertificateVisible && detail.certificate.length > 0;
+  const interestTagsById = new Map<number, AlumniProfileTag>();
+  for (const tag of detail.tags) {
+    if (Number.isSafeInteger(tag.id) && tag.id > 0 && tag.name?.trim() && !interestTagsById.has(tag.id)) {
+      interestTagsById.set(tag.id, tag);
+    }
+  }
   return {
     id: `alumni-${userIdString}`,
     userId: userIdString,
@@ -162,6 +168,7 @@ export const mapAlumniProfileDetailToProfile = (
     categories: Array.from(
       new Set(detail.tags.map((tag) => tag.name).filter((name) => name && name.trim()))
     ),
+    interestTags: [...interestTagsById.values()],
     intro: detail.basics.bio ?? "",
     followingCount: detail.following,
     followerCount: detail.follower,

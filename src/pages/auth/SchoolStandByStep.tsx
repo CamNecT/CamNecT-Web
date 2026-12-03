@@ -4,6 +4,7 @@ import Button from "../../components/Button";
 import ButtonWhite from "../../components/ButtonWhite";
 import PopUp from "../../components/Pop-up";
 import { usePwaInstall } from "../../hooks/usePwaInstall";
+import { EmailDeliveryHint } from "./components/EmailDeliveryHint";
 
 
 export const SchoolStandByStep = () => {
@@ -31,9 +32,12 @@ export const SchoolStandByStep = () => {
                 소요될 수 있습니다<br />
             </h2>
 
-            <h2 className="mt-[10px] text-m-16 text-gray-650 tracking-[-0.56px] leading-[140%]">
-                완료 알림은 인증한 이메일로 발송됩니다
-            </h2>
+            <div className="mt-[10px] flex flex-col gap-[8px]">
+                <p className="break-keep text-m-16 leading-[140%] tracking-[-0.56px] text-gray-750">
+                    결과는 가입 시 인증한 이메일로 안내해 드립니다.
+                </p>
+                <EmailDeliveryHint />
+            </div>
             
             <div className="flex-1" />
             
