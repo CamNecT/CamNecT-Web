@@ -528,7 +528,7 @@ export const FindPwForm = ({isPasswordResetStep, onCodeVerified}: FindPwFormProp
                             />
 
                             {isCodeSent && (
-                                <div className="flex flex-col gap-[8px]">
+                                <div className={`flex flex-col ${verificationCodeErrorMessage ? 'gap-[4px]' : 'gap-[8px]'}`}>
                                     <SingleInput
                                         placeholder="인증번호를 입력해 주세요"
                                         aria-describedby="password-email-delivery-hint"

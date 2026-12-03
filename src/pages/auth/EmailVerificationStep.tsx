@@ -163,6 +163,7 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
     };
 
     const isEmailLocked = emailRequestMutation.isPending || emailSent || emailVerifyMutation.isPending || isEmailVerificated;
+    const verificationCodeError = errors.verificationCode?.message;
 
     return (
         // handleSubmit(onSubmit) : 문지기(검증) + 통과 후 실행 로직을 하나로 연결
@@ -197,12 +198,12 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
                         }
                     />
 
-                    <div className="flex flex-col gap-[8px]">
+                    <div className={`flex flex-col ${verificationCodeError ? 'gap-[4px]' : 'gap-[8px]'}`}>
                         <SingleInput
                             placeholder="인증 번호 6자리를 입력해 주세요"
                             {...register("verificationCode")}
                             aria-describedby="signup-email-delivery-hint"
-                            error={errors.verificationCode?.message}
+                            error={verificationCodeError}
                             action={
                                 <Button
                                     onClick={handleEmailVerify}
