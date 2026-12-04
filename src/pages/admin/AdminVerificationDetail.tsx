@@ -3,6 +3,7 @@ import type { AxiosError } from "axios";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { requestAdminVerificationDetail, requestAdminVerificationDownloadUrl, requestAdminVerificationProcess } from "../../api/auth";
+import { getInstitutionMajors } from "../../api/institutionApi";
 import BottomSheetModal from "../../components/BottomSheetModal/BottomSheetModal";
 import Button from "../../components/Button";
 import SingleInput from "../../components/common/SingleInput";
@@ -37,19 +38,31 @@ export const AdminVerificationDetail = () => {
         majorId: ""
     });
 
+    const [majorSearch, setMajorSearch] = useState("");
+    const majors = useQuery({
+        queryKey: ["institutionMajors", approveForm.institutionId],
+        queryFn: () => getInstitutionMajors(approveForm.institutionId),
+        enabled: isApproveModalOpen,
+    });
+    const search = majorSearch.trim();
+    const options = (majors.data ?? []).filter(major =>
+        major.nameKor.includes(search) || String(major.id).includes(search)
+    );
+    const selectedMajor = options.find(major => String(major.id) === approveForm.majorId);
+
     // 입학년도 유효성 검사 (4자리 숫자, 현재 년도 이하) -> 학번으로 사용 
     const isEntryYearValid = (year: string) => {
         if (!/^\d{4}$/.test(year)) return false;
         const entryYear = parseInt(year, 10);
         const currentYear = new Date().getFullYear();
-        return entryYear <= currentYear && entryYear >= 2000;
+        return entryYear <= currentYear && entryYear >= 1900;
     };
 
     // 전체 승인 폼 유효성 검사
     const isApproveFormValid = 
         approveForm.studentName.trim() !== "" && 
         isEntryYearValid(approveForm.studentNo) && 
-        approveForm.majorId !== "";
+        !!selectedMajor && !majors.isError;
     
     // 인증 요청 상세 조회 (아이디, 이메일, 파일명, 신청자가 입력한 학번)
     const { data: detail, isLoading: isDetailLoading, isError: isDetailError } = useQuery({
@@ -105,6 +118,7 @@ export const AdminVerificationDetail = () => {
     };
 
     const handleApproveSubmit = () => {
+        if (!isApproveFormValid || !selectedMajor || verifyMutation.isPending) return;
         // 승인 API 호출
         verifyMutation.mutate({
             adminId: adminId,
@@ -113,7 +127,7 @@ export const AdminVerificationDetail = () => {
             studentName: approveForm.studentName,
             studentNo: approveForm.studentNo,
             institutionId: approveForm.institutionId,
-            majorId: Number(approveForm.majorId)
+            majorId: selectedMajor.id
         });
         setIsApproveModalOpen(false);
     }
@@ -240,15 +254,38 @@ export const AdminVerificationDetail = () => {
                             placeholder="입학년도 입력"
                             className="w-full" 
                         />
-                        <SingleInput 
-                            label="학과 ID" 
-                            name="majorId"
-                            value={approveForm.majorId} 
-                            onChange={handleApproveFormChange} 
-                            placeholder="학과 ID(숫자) 입력"
-                            className="w-full" 
-                            type="number"
+                        <SingleInput
+                            label="학과 검색"
+                            name="majorSearch"
+                            value={majorSearch}
+                            onChange={e => {
+                                const value = e.target.value;
+                                setMajorSearch(value);
+                                const exact = majors.data?.find(major => String(major.id) === value.trim());
+                                setApproveForm(prev => ({ ...prev, majorId: exact ? String(exact.id) : "" }));
+                            }}
+                            placeholder="학과 이름 또는 ID 입력"
                         />
+                        <label className="flex flex-col gap-2 text-m-16">
+                            학과 선택
+                            <select
+                                className="w-full rounded-lg border border-gray-150 p-3"
+                                disabled={majors.isPending || majors.isError || !options.length}
+                                value={selectedMajor?.id ?? ""}
+                                onChange={e => {
+                                    const majorId = e.target.value;
+                                    setApproveForm(prev => ({ ...prev, majorId }));
+                                }}
+                            >
+                                <option value="">{majors.isPending ? "학과 조회 중" : options.length ? "학과를 선택하세요" : "검색 결과 없음"}</option>
+                                {options.map(major => (
+                                    <option key={major.id} value={major.id}>{major.nameKor} (ID {major.id})</option>
+                                ))}
+                            </select>
+                        </label>
+                        {majors.isError && (
+                            <button type="button" onClick={() => majors.refetch()}>학과 목록 다시 불러오기</button>
+                        )}
                     </div>
                     <Button 
                         label={verifyMutation.isPending ? "처리 중..." : "승인하기"} 
