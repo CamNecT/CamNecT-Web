@@ -1,10 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useShallow } from 'zustand/react/shallow';
 import { checkIdDuplicate } from '../../api/auth';
 import Button from '../../components/Button';
+import Icon from '../../components/Icon';
+import PressableMotion from '../../components/PressableMotion';
 import SingleInput from '../../components/common/SingleInput';
 import { useSignupStore } from "../../store/useSignupStore";
 import { z } from './zod';
@@ -49,6 +51,9 @@ type UserInfoFormData = z.infer<typeof userInfoSchema>;
 export const UserInfoStep = ({ onNext }: UserInfoStepProps) => {
 
     const [isUserNameChecked, setIsUserNameChecked] = useState(false);  // 아이디 중복확인 여부
+    const [isConfirmPasswordBelow, setIsConfirmPasswordBelow] = useState(false);
+    const inputAreaRef = useRef<HTMLDivElement>(null);
+    const confirmPasswordRef = useRef<HTMLInputElement>(null);
 
     const {
         username, setUsername,
@@ -87,6 +92,23 @@ export const UserInfoStep = ({ onNext }: UserInfoStepProps) => {
     const userNameValue = useWatch({ control, name: "username" });
     const passwordValue = useWatch({ control, name: "password" });
     const confirmPasswordValue = useWatch({ control, name: "confirmPassword" });
+    const { ref: confirmPasswordFieldRef, ...confirmPasswordField } = register("confirmPassword");
+
+    // 비밀번호 확인 입력칸이 스크롤 영역 아래에 가려져 있는 동안 화살표 표시
+    useEffect(() => {
+        const inputArea = inputAreaRef.current;
+        const confirmPasswordInput = confirmPasswordRef.current;
+        if (!inputArea || !confirmPasswordInput) return;
+
+        const observer = new IntersectionObserver(([entry]) => {
+            if (!entry.rootBounds) return;
+
+            setIsConfirmPasswordBelow(entry.boundingClientRect.bottom > entry.rootBounds.bottom);
+        }, { root: inputArea, threshold: [0, 1] });
+
+        observer.observe(confirmPasswordInput);
+        return () => observer.disconnect();
+    }, []);
 
     const idCheckMutation = useMutation({
         mutationFn: checkIdDuplicate,
@@ -143,8 +165,8 @@ export const UserInfoStep = ({ onNext }: UserInfoStepProps) => {
                 
                 {/* 2. 입력 섹션 (스크롤 가능) */}
                 {/* overflow-y-auto : 넘치면 스크롤, flex-1 : 남은 공간 차지 (유동적) */}
-                {/* 이름 label과 상단 헤더 간격을 84px로 맞추기 위해 pt-[84px] 적용 */}
-                <div className="flex-1 overflow-y-auto space-y-[30px] pt-[84px] scrollbar-hide">
+                {/* 헤더 아래 84px 여백은 스크롤 영역 밖에 고정 */}
+                <div ref={inputAreaRef} className="mt-[84px] flex-1 min-h-0 overflow-y-auto overscroll-y-none space-y-[30px] scrollbar-hide">
                     {/* 이름 */}
                     <SingleInput 
                         label='이름' 
@@ -188,7 +210,11 @@ export const UserInfoStep = ({ onNext }: UserInfoStepProps) => {
                             placeholder='비밀번호 재확인' 
                             type="password"
                             helperText="비밀번호를 한번 더 입력해 주세요"
-                            {...register("confirmPassword")}
+                            {...confirmPasswordField}
+                            ref={input => {
+                                confirmPasswordRef.current = input;
+                                confirmPasswordFieldRef(input);
+                            }}
                             error={errors.confirmPassword?.message}
                             successMessage={
                                 passwordValue && 
@@ -213,7 +239,26 @@ export const UserInfoStep = ({ onNext }: UserInfoStepProps) => {
                 </div>
 
                 {/* 3. 하단 버튼 구역 (고정) */}
-                <div className="h-[40px] flex-none" />
+                <div className="flex h-[40px] flex-none items-center justify-center">
+                    {isConfirmPasswordBelow && (
+                        <PressableMotion
+                            as="button"
+                            intensity="soft"
+                            type="button"
+                            aria-label="비밀번호 확인으로 이동"
+                            className="inline-flex items-center justify-center rounded-full bg-white p-[8px] shadow-[0_2px_8px_0_rgba(0,0,0,0.08)]"
+                            onClick={event => {
+                                const inputArea = inputAreaRef.current;
+                                if (!inputArea) return;
+
+                                if (event.detail === 0) confirmPasswordRef.current?.focus({ preventScroll: true });
+                                inputArea.scrollTo({ top: inputArea.scrollHeight, behavior: "smooth" });
+                            }}
+                        >
+                            <Icon name="chat_preview_arrow_down" size={14} />
+                        </PressableMotion>
+                    )}
+                </div>
                 
                 <div className="flex-none pb-[60px] relative z-10 w-full flex justify-center">
                     <Button 
