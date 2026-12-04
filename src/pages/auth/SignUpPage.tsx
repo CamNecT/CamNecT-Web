@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { ProfileOnboardingResponse } from '../../api-types/authApiTypes';
 import PopUp from '../../components/Pop-up';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useSignupStore } from '../../store/useSignupStore';
 import { HeaderLayout } from '../../layouts/HeaderLayout';
 import { LoginHeader } from '../../layouts/headers/LoginHeader';
 import { EmailVerificationStep } from './EmailVerificationStep';
@@ -28,6 +29,12 @@ export const SignUpPage = () => {
 
   const signupToken = useAuthStore((state) => state.signupToken);
   const accessToken = useAuthStore((state) => state.accessToken);
+  const hasRequiredAgreements = useSignupStore(
+    (state) => state.agreements.serviceTerms && state.agreements.privacyTerms,
+  );
+  const hasRequiredUserInfo = useSignupStore(
+    (state) => Boolean(state.username && state.password && state.name),
+  );
   const [onboardingNotice, setOnboardingNotice] = useState<'login' | 'error' | null>(null);
 
   // 4단계부터는 인증 토큰이 있어야 진행할 수 있다.
@@ -70,6 +77,15 @@ export const SignUpPage = () => {
     } else {
       goToStep(step - 1);
     }
+  }
+
+  // 새로고침으로 가입 정보가 초기화되면 필요한 입력 단계로 돌아감
+  if ((step === 2 || step === 3) && !hasRequiredAgreements) {
+    return <Navigate to="/signup?step=1" replace />;
+  }
+
+  if (step === 3 && !hasRequiredUserInfo) {
+    return <Navigate to="/signup?step=2" replace />;
   }
 
   if (isAuthExpired) {

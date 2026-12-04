@@ -17,6 +17,18 @@ interface SchoolVerificationStepProps {
     onNext: () => void;
 }
 
+const DOCUMENT_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+const DOCUMENT_FILE_ERRORS = {
+    type: {
+        title: "지원하지 않는 파일 형식이에요.",
+        content: "JPEG, PNG, WebP 또는 PDF 파일을 선택해 주세요.",
+    },
+    size: {
+        title: "파일 용량 초과",
+        content: "파일 크기는 10MB를 초과할 수 없습니다.",
+    },
+};
+
 // 학번 9자리 검사 결과 (앞 4자리 = 입학년도라 올해보다 뒤일 수 없음)
 const getStudentNoError = (value: string): 'length' | 'year' | null => {
     if (value.length >= 4 && Number(value.slice(0, 4)) > new Date().getFullYear()) return 'year';
@@ -31,7 +43,7 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
     const [showConfirmPopUp, setShowConfirmPopUp] = useState(false);
     const [showMountPopUp, setShowMountPopUp] = useState(true);
     const [showErrorPopUp, setShowErrorPopUp] = useState(false);
-    const [showSizeErrorPopUp, setShowSizeErrorPopUp] = useState(false);
+    const [fileError, setFileError] = useState<keyof typeof DOCUMENT_FILE_ERRORS | null>(null);
     const [docType, setDocType] = useState<SchoolDocType>('ENROLLMENT_CERTIFICATE');
     const [isSubmitting, setIsSubmitting] = useState(false); // 전체 제출 상태 관리
     const [isStudentNoMissing, setIsStudentNoMissing] = useState(false); // 첨부 서류에 학번이 없음 체크
@@ -68,16 +80,23 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
 
     // 파일 첨부
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
-        if (file) {
-            // 10MB 용량 제한 체크 (10 * 1024 * 1024 bytes)
-            if (file.size > 10 * 1024 * 1024) {
-                setShowSizeErrorPopUp(true);
-                event.target.value = ""; // input 초기화
-                return;
-            }
-            setVerificationFile(file);
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        if (!file) return;
+
+        if (!DOCUMENT_CONTENT_TYPES.includes(file.type)) {
+            setFileError("type");
+            input.value = "";
+            return;
         }
+
+        if (file.size > 10 * 1024 * 1024) {
+            setFileError("size");
+            input.value = "";
+            return;
+        }
+
+        setVerificationFile(file);
     };
 
     // 미리보기 클릭
@@ -205,13 +224,13 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
                             >
                                 <Icon name="folder" />
                                 <span className="text-r-16 text-gray-650">
-                                    인증 파일 첨부 (png, jpg, pdf)
+                                    인증 파일 첨부 (JPEG, PNG, WebP, PDF)
                                 </span>
                             </label>
                             <input
                                 id="file-upload"
                                 type="file"
-                                accept="image/*,.pdf"
+                                accept={DOCUMENT_CONTENT_TYPES.join(",")}
                                 onChange={handleFileChange}
                                 className="hidden"
                             />
@@ -327,14 +346,14 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
                 />
             )}
 
-            {showSizeErrorPopUp && (
+            {fileError && (
                 <PopUp
-                    isOpen={showSizeErrorPopUp}
+                    isOpen
                     type="error"
-                    title="파일 용량 초과"
-                    content="파일 크기는 10MB를 초과할 수 없습니다."
+                    title={DOCUMENT_FILE_ERRORS[fileError].title}
+                    content={DOCUMENT_FILE_ERRORS[fileError].content}
                     buttonText="확인"
-                    onClick={() => setShowSizeErrorPopUp(false)}
+                    onClick={() => setFileError(null)}
                 />
             )}
 
