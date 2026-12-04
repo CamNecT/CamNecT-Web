@@ -159,7 +159,7 @@ export const UserInfoStep = ({ onNext }: UserInfoStepProps) => {
 
             <div className="flex flex-col overflow-hidden absolute inset-0 bg-white px-[25px]">
                 {/* 1. 헤더 섹션 (고정) */}
-                <h1 className="flex-none relative z-10 pt-[86px] text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900 ">
+                <h1 className="flex-none relative z-10 pt-[20px] text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900 ">
                     <p>가입정보를 입력해주세요</p>
                 </h1>
                 
