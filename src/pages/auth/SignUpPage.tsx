@@ -89,23 +89,19 @@ export const SignUpPage = () => {
 
   return (
     <>
-      {step < 8 ? (
-        <HeaderLayout
-          headerSlot={
-            <LoginHeader onBack={goBack} />
-          }
-        >
-            {step === 1 && <TermsStep onNext = {() => goToStep(2)} />}
-            {step === 2 && <UserInfoStep onNext = {() => goToStep(3)} />}
-            {step === 3 && <EmailVerificationStep onNext = {() => goToStep(4)} />}
-            {step === 4 && <SchoolVerificationStep onNext = {() => goToStep(5)} />}
-            {step === 5 && <ProfileStep onNext = {() => goToStep(6)} />}
-            {step === 6 && <InterestsStep onComplete={handleOnboardingComplete} />}
-            {step === 7 && <SchoolStandByStep/>}
-        </HeaderLayout>
-      ) : (
-        <SchoolCompletion />
-      )}
+      <HeaderLayout headerSlot={step < 8 ? <LoginHeader onBack={goBack} /> : undefined}>
+        {/* 인증 완료 화면에도 헤더 높이만큼 여백을 두어 첫 제목 위치를 맞춤 */}
+        <div className="absolute inset-x-0 bottom-0 top-[calc(50px_+_env(safe-area-inset-top,0px))]">
+          {step === 1 && <TermsStep onNext={() => goToStep(2)} />}
+          {step === 2 && <UserInfoStep onNext={() => goToStep(3)} />}
+          {step === 3 && <EmailVerificationStep onNext={() => goToStep(4)} />}
+          {step === 4 && <SchoolVerificationStep onNext={() => goToStep(5)} />}
+          {step === 5 && <ProfileStep onNext={() => goToStep(6)} />}
+          {step === 6 && <InterestsStep onComplete={handleOnboardingComplete} />}
+          {step === 7 && <SchoolStandByStep />}
+          {step >= 8 && <SchoolCompletion />}
+        </div>
+      </HeaderLayout>
       <PopUp
         isOpen={onboardingNotice !== null}
         type={onboardingNotice === 'login' ? 'confirm' : 'error'}

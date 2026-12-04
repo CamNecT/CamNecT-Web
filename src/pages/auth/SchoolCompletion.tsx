@@ -42,24 +42,24 @@ export const SchoolCompletion = () => {
     
     return (
         <div className="absolute inset-0 bg-white px-[25px] flex flex-col overflow-hidden">
-            <h1 className="pt-[86px] text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900 flex-none relative z-10">
+            <h1 className="pt-[20px] text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900 flex-none relative z-10">
                 인증이 완료되었습니다!
             </h1>
 
-            <h2 className="pt-[10px] text-m-14 text-gray-750 tracking-[-0.56px] leading-[140%]">
-                인증하신 정보가 맞는지 확인해주세요<br/>
-                입력하신 정보가 일치하지 않는 경우 재인증을 해주세요
-            </h2>  
-            
-            <div className="mt-[60px] px-[25px] grid grid-cols-2 gap-y-[40px] gap-x-[10px] w-full">
-                <InfoItem label="이름" value={verificationCompleteData?.name || "-"} />
-                <InfoItem label="입학년도" value={verificationCompleteData?.studentNo || "-"} />
-                <InfoItem label="대학교" value={verificationCompleteData?.institutionName || "-"} />
-                <InfoItem label="학과" value={verificationCompleteData?.majorName || "-"} />
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                <h2 className="pt-[10px] text-m-14 text-gray-750 tracking-[-0.56px] leading-[140%]">
+                    인증하신 정보가 맞는지 확인해주세요<br/>
+                    입력하신 정보가 일치하지 않는 경우 재인증을 해주세요
+                </h2>
+
+                <div className="mt-[60px] px-[25px] grid grid-cols-2 gap-y-[40px] gap-x-[10px] w-full">
+                    <InfoItem label="이름" value={verificationCompleteData?.name || "-"} />
+                    <InfoItem label="입학년도" value={verificationCompleteData?.studentNo || "-"} />
+                    <InfoItem label="대학교" value={verificationCompleteData?.institutionName || "-"} />
+                    <InfoItem label="학과" value={verificationCompleteData?.majorName || "-"} />
+                </div>
             </div>
 
-            <div className="flex-1" />
-            
             <div className="flex-none pb-[60px]">
                 <div className="flex flex-col items-center gap-[10px]">
                     {/* <ButtonWhite label = "재인증" /> */}
@@ -95,4 +95,4 @@ export const SchoolCompletion = () => {
             />
         </div>
     )
-}   
+}

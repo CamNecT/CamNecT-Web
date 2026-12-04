@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
-import { useState } from "react";
+import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { requestAdminVerificationDetail, requestAdminVerificationDownloadUrl, requestAdminVerificationProcess } from "../../api/auth";
+import { getInstitutionMajors } from "../../api/institutionApi";
 import BottomSheetModal from "../../components/BottomSheetModal/BottomSheetModal";
 import Button from "../../components/Button";
 import SingleInput from "../../components/common/SingleInput";
@@ -37,19 +38,57 @@ export const AdminVerificationDetail = () => {
         majorId: ""
     });
 
+    const [majorSearch, setMajorSearch] = useState("");
+    const [isMajorListOpen, setIsMajorListOpen] = useState(false);
+    const [activeMajorId, setActiveMajorId] = useState<number | null>(null);
+    const majorListId = useId();
+    const majors = useQuery({
+        queryKey: ["institutionMajors", approveForm.institutionId],
+        queryFn: () => getInstitutionMajors(approveForm.institutionId),
+        enabled: isApproveModalOpen,
+    });
+    const search = majorSearch.trim();
+    const majorList = majors.data ?? [];
+
+    // 정확히 일치한 ID를 맨 위에 두고, 나머지는 서버에서 받은 순서대로 표시
+    const exactMajor = majorList.find(major => String(major.id) === search);
+    const partialMatches = majorList.filter(major => major !== exactMajor && (
+        major.nameKor.includes(search) || String(major.id).includes(search)
+    ));
+    const options = exactMajor ? [exactMajor, ...partialMatches] : partialMatches;
+
+    // 목록에서 선택한 학과를 우선 사용하고, 직접 입력한 ID는 정확히 일치할 때만 승인에 사용
+    const selectedMajor = approveForm.majorId
+        ? majorList.find(major => String(major.id) === approveForm.majorId)
+        : exactMajor;
+
+    // 검색 중에는 입력값을 유지하고, 학과 선택 후에는 ID 숫자만 표시
+    const majorInputValue = selectedMajor && (approveForm.majorId || !isMajorListOpen)
+        ? String(selectedMajor.id)
+        : majorSearch;
+    const showMajorOptions = isMajorListOpen && !majors.isPending && !majors.isError && options.length > 0;
+    const activeMajor = showMajorOptions ? options.find(major => major.id === activeMajorId) : undefined;
+    const activeMajorOptionId = activeMajor ? `${majorListId}-${activeMajor.id}` : undefined;
+
+    useEffect(() => {
+        if (activeMajorOptionId) {
+            document.getElementById(activeMajorOptionId)?.scrollIntoView({ block: "nearest" });
+        }
+    }, [activeMajorOptionId]);
+
     // 입학년도 유효성 검사 (4자리 숫자, 현재 년도 이하) -> 학번으로 사용 
     const isEntryYearValid = (year: string) => {
         if (!/^\d{4}$/.test(year)) return false;
         const entryYear = parseInt(year, 10);
         const currentYear = new Date().getFullYear();
-        return entryYear <= currentYear && entryYear >= 2000;
+        return entryYear <= currentYear && entryYear >= 1900;
     };
 
     // 전체 승인 폼 유효성 검사
     const isApproveFormValid = 
         approveForm.studentName.trim() !== "" && 
         isEntryYearValid(approveForm.studentNo) && 
-        approveForm.majorId !== "";
+        !!selectedMajor && !majors.isError;
     
     // 인증 요청 상세 조회 (아이디, 이메일, 파일명, 신청자가 입력한 학번)
     const { data: detail, isLoading: isDetailLoading, isError: isDetailError } = useQuery({
@@ -104,7 +143,51 @@ export const AdminVerificationDetail = () => {
         }));
     };
 
+    const closeMajorList = () => {
+        setIsMajorListOpen(false);
+        setActiveMajorId(null);
+    };
+
+    const closeApproveModal = () => {
+        closeMajorList();
+        setIsApproveModalOpen(false);
+    };
+
+    const handleMajorSelect = (majorId: number) => {
+        setApproveForm(prev => ({ ...prev, majorId: String(majorId) }));
+        setMajorSearch("");
+        closeMajorList();
+    };
+
+    const handleMajorKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+        // 한글 입력을 확정하는 Enter가 학과 선택으로 처리되지 않도록 방지
+        if (event.nativeEvent.isComposing) return;
+
+        if (event.key === "Escape" && isMajorListOpen) {
+            event.preventDefault();
+            closeMajorList();
+        }
+
+        const majorToSelect = activeMajor ?? selectedMajor;
+        if (event.key === "Enter" && majorToSelect && !majors.isError) {
+            event.preventDefault();
+            handleMajorSelect(majorToSelect.id);
+        }
+
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        setIsMajorListOpen(true);
+        if (majors.isPending || majors.isError || options.length === 0) return;
+
+        const currentIndex = options.findIndex(major => major.id === activeMajorId);
+        const nextIndex = event.key === "ArrowDown"
+            ? Math.min(currentIndex + 1, options.length - 1)
+            : currentIndex < 0 ? options.length - 1 : Math.max(currentIndex - 1, 0);
+        setActiveMajorId(options[nextIndex].id);
+    };
+
     const handleApproveSubmit = () => {
+        if (!isApproveFormValid || !selectedMajor || verifyMutation.isPending) return;
         // 승인 API 호출
         verifyMutation.mutate({
             adminId: adminId,
@@ -113,9 +196,9 @@ export const AdminVerificationDetail = () => {
             studentName: approveForm.studentName,
             studentNo: approveForm.studentNo,
             institutionId: approveForm.institutionId,
-            majorId: Number(approveForm.majorId)
+            majorId: selectedMajor.id
         });
-        setIsApproveModalOpen(false);
+        closeApproveModal();
     }
 
     const handleRejectSubmit = () => {
@@ -212,9 +295,9 @@ export const AdminVerificationDetail = () => {
             {/* 승인 모달 */}
             <BottomSheetModal 
                 isOpen={isApproveModalOpen} 
-                onClose={() => setIsApproveModalOpen(false)}
+                onClose={closeApproveModal}
             >
-                <div className="flex flex-col px-[25px] pb-8 gap-6">
+                <div className="flex max-h-[calc(100dvh_-_64px)] flex-col gap-6 overflow-y-auto px-[25px] pb-8">
                     <div className="flex flex-col gap-4 w-full">
                         <SingleInput 
                             label="이름" 
@@ -240,15 +323,65 @@ export const AdminVerificationDetail = () => {
                             placeholder="입학년도 입력"
                             className="w-full" 
                         />
-                        <SingleInput 
-                            label="학과 ID" 
-                            name="majorId"
-                            value={approveForm.majorId} 
-                            onChange={handleApproveFormChange} 
-                            placeholder="학과 ID(숫자) 입력"
-                            className="w-full" 
-                            type="number"
-                        />
+                        <div onBlur={event => {
+                            if (!event.currentTarget.contains(event.relatedTarget)) closeMajorList();
+                        }}>
+                            <SingleInput
+                                label="학과"
+                                name="majorSearch"
+                                value={majorInputValue}
+                                placeholder="학과 이름 또는 ID 입력"
+                                autoComplete="off"
+                                role="combobox"
+                                aria-label="학과"
+                                aria-autocomplete="list"
+                                aria-expanded={showMajorOptions}
+                                aria-controls={showMajorOptions ? majorListId : undefined}
+                                aria-activedescendant={activeMajorOptionId}
+                                onFocus={() => setIsMajorListOpen(true)}
+                                onClick={() => setIsMajorListOpen(true)}
+                                onKeyDown={handleMajorKeyDown}
+                                onChange={event => {
+                                    // 새 검색은 목록 맨 위부터 보여주고, 이전에 선택한 학과 ID는 비움
+                                    document.getElementById(majorListId)?.scrollTo({ top: 0 });
+                                    setMajorSearch(event.target.value);
+                                    setApproveForm(prev => ({ ...prev, majorId: "" }));
+                                    setActiveMajorId(null);
+                                    setIsMajorListOpen(true);
+                                }}
+                            />
+                            {showMajorOptions && (
+                                <div id={majorListId} role="listbox" aria-label="학과 검색 결과"
+                                    className="mt-1 max-h-[250px] overflow-y-auto overscroll-contain rounded-[5px] border border-gray-150 bg-gray-100">
+                                    {options.map(major => (
+                                        <button
+                                            key={major.id}
+                                            id={`${majorListId}-${major.id}`}
+                                            type="button"
+                                            role="option"
+                                            aria-selected={major.id === selectedMajor?.id}
+                                            tabIndex={-1}
+                                            onMouseDown={event => event.preventDefault()}
+                                            onClick={() => handleMajorSelect(major.id)}
+                                            className={`w-full border-b border-gray-150 p-[15px] text-left text-r-16-hn last:border-b-0 hover:bg-gray-200 ${
+                                                major.id === activeMajorId ? 'bg-gray-200' : ''
+                                            } ${major.id === selectedMajor?.id ? 'text-primary' : 'text-gray-750'}`}
+                                        >
+                                            {major.nameKor} ({major.id})
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            {majors.isPending && <p role="status" className="mt-2 text-r-14 text-gray-650">학과 조회 중</p>}
+                            {majors.isError && (
+                                <button type="button" className="mt-2 text-r-14 text-primary" onClick={() => majors.refetch()}>
+                                    학과 목록 다시 불러오기
+                                </button>
+                            )}
+                            {isMajorListOpen && !majors.isPending && !majors.isError && !options.length && (
+                                <p role="status" className="mt-2 text-r-14 text-gray-650">검색 결과 없음</p>
+                            )}
+                        </div>
                     </div>
                     <Button 
                         label={verifyMutation.isPending ? "처리 중..." : "승인하기"} 
