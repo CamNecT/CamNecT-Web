@@ -8,6 +8,7 @@ import { requestEmailCode, verifyEmailCode } from '../../api/auth';
 import Button from '../../components/Button';
 import SingleInput from '../../components/common/SingleInput';
 import PopUp from '../../components/Pop-up';
+import { PASSWORD_RESET_VERIFY_ERROR_MESSAGES } from '../../constants/serverErrors/authErrors';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useSignupStore } from '../../store/useSignupStore';
 import { getServerErrorCode } from '../../utils/getServerErrorCode';
@@ -20,18 +21,15 @@ interface EmailVerificationStepProps {
 
 type EmailPopupConfig = { title: string; content: string };
 
+const MAX_CODE_ATTEMPTS = 5;
+
 const duplicateEmailPopup: EmailPopupConfig = {
     title: "이미 가입한 이메일이에요.",
     content: "이 이메일로 가입한 계정에 로그인해 주세요.",
 };
 
-const getEmailVerificationErrorPopup = (error: AxiosError): EmailPopupConfig => {
-    switch (getServerErrorCode(error)) {
-        case "42032":
-            return {
-                title: "인증번호를 다시 확인해 주세요.",
-                content: "이메일로 받은 6자리 번호를 입력해 주세요.",
-            };
+const getEmailVerificationErrorPopup = (errorCode: string | undefined): EmailPopupConfig => {
+    switch (errorCode) {
         case "42030":
         case "42031":
             return {
@@ -94,6 +92,7 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
     const [isEmailVerificated, setIsEmailVerificated] = useState(false);
     const [emailSent, setEmailSent] = useState(false);  // 이메일 전송 여부
     const [popUpConfig, setPopUpConfig] = useState<EmailPopupConfig | null>(null);
+    const [codeAttemptsCount, setCodeAttemptsCount] = useState(0);
 
     // 이메일 전역상태 및 가입 정보
     const { email, setEmail, getEmailVerificationData } = useSignupStore(
@@ -110,7 +109,7 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
     // resolver : zodResolver로 zod 규칙을 RHF에 연결 (다리 역할)
     // mode "onChange" : 입력할 때마다 실시간 검증 (default : submit 시에만 검증)
     // defaultValues : 각 필드 초기값 (없으면 uncontrolled input 경고 발생)
-    const { register, handleSubmit, control, formState : { errors } } = useForm<EmailFormData>({
+    const { register, handleSubmit, control, setError, clearErrors, formState: { errors } } = useForm<EmailFormData>({
         resolver: zodResolver(emailSchema),
         mode: "onChange",
         defaultValues: {
@@ -130,6 +129,8 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
         mutationFn: requestEmailCode,
         onSuccess: () => {
             setEmailSent(true);
+            setCodeAttemptsCount(0);
+            clearErrors("verificationCode");
         },
         onError: (error: AxiosError) => {
             if (getServerErrorCode(error) === "41901" || error.response?.status === 409) {
@@ -162,11 +163,22 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
                 nextStep: 'DOCUMENT_REQUIRED'
             });
             
+            clearErrors("verificationCode");
             setPopUpConfig({ title: "인증완료", content: "" });
             setIsEmailVerificated(true);
         },
         onError: (error: AxiosError) => {
-            setPopUpConfig(getEmailVerificationErrorPopup(error));
+            const errorCode = getServerErrorCode(error);
+            if (errorCode === "42032") {
+                setCodeAttemptsCount((count) => Math.min(count + 1, MAX_CODE_ATTEMPTS));
+                setError("verificationCode", {
+                    type: "server",
+                    message: PASSWORD_RESET_VERIFY_ERROR_MESSAGES.code,
+                });
+                return;
+            }
+
+            setPopUpConfig(getEmailVerificationErrorPopup(errorCode));
         }
     });
 
@@ -184,6 +196,7 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
             return;
         }   
 
+        if (errors.verificationCode?.type === "server") clearErrors("verificationCode");
         emailVerifyMutation.mutate({ ...getEmailVerificationData(), code: codeValue });
     }
 
@@ -196,7 +209,10 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
     };
 
     const isEmailLocked = emailRequestMutation.isPending || emailSent || emailVerifyMutation.isPending || isEmailVerificated;
-    const verificationCodeError = errors.verificationCode?.message;
+    const verificationCodeMessage = errors.verificationCode?.message;
+    const verificationCodeError = verificationCodeMessage === PASSWORD_RESET_VERIFY_ERROR_MESSAGES.code
+        ? `${verificationCodeMessage} [${codeAttemptsCount} / ${MAX_CODE_ATTEMPTS}]`
+        : verificationCodeMessage;
 
     return (
         // handleSubmit(onSubmit) : 문지기(검증) + 통과 후 실행 로직을 하나로 연결
@@ -234,7 +250,11 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
                     <div className={`flex flex-col ${verificationCodeError ? 'gap-[4px]' : 'gap-[8px]'}`}>
                         <SingleInput
                             placeholder="인증 번호 6자리를 입력해 주세요"
-                            {...register("verificationCode")}
+                            {...register("verificationCode", {
+                                onChange: () => {
+                                    if (errors.verificationCode?.type === "server") clearErrors("verificationCode");
+                                },
+                            })}
                             aria-describedby="signup-email-delivery-hint"
                             error={verificationCodeError}
                             action={
