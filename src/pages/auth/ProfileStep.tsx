@@ -121,7 +121,7 @@ export const ProfileStep = ({ onNext }: ProfileStepProps) => {
 
   return (
     <div className="flex flex-col overflow-hidden absolute inset-0 bg-white px-[25px]">
-      <h1 className="flex-none relative z-10 pt-[86px] text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900">
+      <h1 className="flex-none relative z-10 pt-[20px] text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900">
         <p>인증 자료 제출 완료!</p>
         <p>프로필을 설정해볼까요?</p>
       </h1>

@@ -1,4 +1,5 @@
 import type { 
+  MajorData,
   MajorRequest, 
   MajorResponse,
   InstitutionSearchRequest,
@@ -7,6 +8,13 @@ import type {
   InstitutionResponse
 } from "../api-types/institutionApiTypes";
 import { axiosInstance } from "./axiosInstance";
+
+export const getInstitutionMajors = async (institutionId: number) => {
+  const response = await axiosInstance.get<{ data: { items: MajorData[] } }>(
+    `/api/institutions/${institutionId}/majors`
+  );
+  return response.data.data.items;
+};
 
 // 전공 단건 조회 API [GET] (/api/institutions/{institutionId}/majors/{majorId})
 export const getMajor = async (data: MajorRequest) => {

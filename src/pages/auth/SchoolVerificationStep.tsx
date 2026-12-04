@@ -173,108 +173,108 @@ export const SchoolVerificationStep = ({ onNext }: SchoolVerificationStepProps) 
 
     return (
         <div className="absolute inset-0 bg-white px-[25px] flex flex-col overflow-hidden">
-            <h1 className="pt-[86px] text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900 flex-none relative z-10">
+            <h1 className="pt-[20px] text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900 flex-none relative z-10">
                 건국대 학생 · 동문 인증
             </h1>
 
-            <h2 className="pt-[10px] text-m-14 text-gray-750 tracking-[-0.56px] leading-[140%]">
-                {docType === 'GRADUATION_CERTIFICATE'
-                    ? "학생증, 학력조회 화면 또는 졸업 · 학위증명서를 첨부해주세요"
-                    : "학생증, 학력조회 화면 또는 재학 · 휴학증명서를 첨부해주세요"}
-                <br/>
-                인증에 사용되며 인증완료후에 폐기됩니다
-            </h2>
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                <h2 className="pt-[10px] text-m-14 text-gray-750 tracking-[-0.56px] leading-[140%]">
+                    {docType === 'GRADUATION_CERTIFICATE'
+                        ? "학생증, 학력조회 화면 또는 졸업 · 학위증명서를 첨부해주세요"
+                        : "학생증, 학력조회 화면 또는 재학 · 휴학증명서를 첨부해주세요"}
+                    <br/>
+                    인증에 사용되며 인증완료후에 폐기됩니다
+                </h2>
 
-            <ul className="pt-[12px] flex flex-col gap-[4px] text-r-12 text-gray-650 tracking-[-0.48px] leading-[140%] break-keep">
-                <li>· <span className="text-m-12 text-gray-900 mr-[1.25px]">이름 · 학과 · 학번(입학년도)</span>만 보이게 첨부해 주세요</li>
-                <li>· 학력조회 : 학사정보시스템 → 학적 → 학적관리 → 학력조회</li>
-                {docType === 'GRADUATION_CERTIFICATE' && (
-                    <li>· 학력조회 화면은 학적상태까지 보이게 캡처해 주세요</li>
-                )}
-            </ul>
+                <ul className="pt-[12px] flex flex-col gap-[4px] text-r-12 text-gray-650 tracking-[-0.48px] leading-[140%] break-keep">
+                    <li>· <span className="text-m-12 text-gray-900 mr-[1.25px]">이름 · 학과 · 학번(입학년도)</span>만 보이게 첨부해 주세요</li>
+                    <li>· 학력조회 : 학사정보시스템 → 학적 → 학적관리 → 학력조회</li>
+                    {docType === 'GRADUATION_CERTIFICATE' && (
+                        <li>· 학력조회 화면은 학적상태까지 보이게 캡처해 주세요</li>
+                    )}
+                </ul>
 
-            <p className="pt-[29px] text-m-16 text-gray-750 tracking-[-0.56px] leading-[140%]">파일첨부</p>
-            
-            <div className="pt-[10px]">
-                {!verificationFile ? (
-                    <>
-                        <label 
-                            htmlFor="file-upload"
-                            className="flex items-center justify-center gap-[12px] w-full h-[54px] bg-gray-150 rounded-[10px] border-2 border-dashed border-gray-200 cursor-pointer"
-                        >
-                            <Icon name="folder" />
-                            <span className="text-r-16 text-gray-650">
-                                인증 파일 첨부 (png, jpg, pdf)
-                            </span>
-                        </label>
-                        <input
-                            id="file-upload"
-                            type="file"
-                            accept="image/*,.pdf"
-                            onChange={handleFileChange}
-                            className="hidden"
-                        />
-                    </>
-                ) : (
-                    <div className="p-[16px] bg-gray-50 rounded-[10px] flex items-center gap-[12px]">
-                        <Icon name="folder" className="flex-none"/>
-                        <div className="flex-1 min-w-0">
-                            <p className="text-r-14 text-gray-900 break-all">{verificationFile.name}</p>
-                            <p className="text-r-12 text-gray-500 mt-[4px]">
-                                {(verificationFile.size / 1024).toFixed(1)} KB
-                            </p>
-                        </div>
-                        <div className="flex items-center gap-[6px] flex-none">
-                            <Button
-                                label="미리보기"
-                                font="r-12"
-                                className="w-[72px] flex-none h-auto px-[12px] py-[6px] rounded-[5px]"
-                                onClick={handlePreviewClick}
-                            />
-                            <button
-                                onClick={handleRemoveFile}
-                                disabled={isVerificationSubmitted}
-                                className="w-[48px] flex-none px-[12px] py-[6px] bg-gray-200 text-gray-700 text-r-12 rounded-[5px] "
+                <p className="pt-[29px] text-m-16 text-gray-750 tracking-[-0.56px] leading-[140%]">파일첨부</p>
+
+                <div className="pt-[10px]">
+                    {!verificationFile ? (
+                        <>
+                            <label
+                                htmlFor="file-upload"
+                                className="flex items-center justify-center gap-[12px] w-full h-[54px] bg-gray-150 rounded-[10px] border-2 border-dashed border-gray-200 cursor-pointer"
                             >
-                                삭제
-                            </button>
+                                <Icon name="folder" />
+                                <span className="text-r-16 text-gray-650">
+                                    인증 파일 첨부 (png, jpg, pdf)
+                                </span>
+                            </label>
+                            <input
+                                id="file-upload"
+                                type="file"
+                                accept="image/*,.pdf"
+                                onChange={handleFileChange}
+                                className="hidden"
+                            />
+                        </>
+                    ) : (
+                        <div className="p-[16px] bg-gray-50 rounded-[10px] flex items-center gap-[12px]">
+                            <Icon name="folder" className="flex-none"/>
+                            <div className="flex-1 min-w-0">
+                                <p className="text-r-14 text-gray-900 break-all">{verificationFile.name}</p>
+                                <p className="text-r-12 text-gray-500 mt-[4px]">
+                                    {(verificationFile.size / 1024).toFixed(1)} KB
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-[6px] flex-none">
+                                <Button
+                                    label="미리보기"
+                                    font="r-12"
+                                    className="w-[72px] flex-none h-auto px-[12px] py-[6px] rounded-[5px]"
+                                    onClick={handlePreviewClick}
+                                />
+                                <button
+                                    onClick={handleRemoveFile}
+                                    disabled={isVerificationSubmitted}
+                                    className="w-[48px] flex-none px-[12px] py-[6px] bg-gray-200 text-gray-700 text-r-12 rounded-[5px] "
+                                >
+                                    삭제
+                                </button>
+                            </div>
                         </div>
-                    </div>
+                    )}
+                </div>
+
+                <button
+                    type="button"
+                    onClick={() => setIsStudentNoMissing((prev) => !prev)}
+                    disabled={isVerificationSubmitted || isSubmitting}
+                    aria-pressed={isStudentNoMissing}
+                    className="mt-[16px] flex items-center gap-[8px] w-full text-left disabled:opacity-50"
+                >
+                    {/* pointer-events-none : 버튼 클릭으로만 토글 */}
+                    <CheckBoxToggle checked={isStudentNoMissing} readOnly tabIndex={-1} className="pointer-events-none flex-none" />
+                    <span className="text-r-14 text-gray-750 tracking-[-0.56px] leading-[140%]">
+                        [선택] 첨부한 서류에 학번(입학년도)이 없어요
+                    </span>
+                </button>
+
+                {isStudentNoMissing && (
+                    <SingleInput
+                        className="pt-[10px]"
+                        name="studentNo"
+                        value={studentNo}
+                        onChange={handleStudentNoChange}
+                        onBlur={() => setIsStudentNoTouched(true)}
+                        placeholder="학번 9자리 입력 (예: 202412345)"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={9}
+                        disabled={isVerificationSubmitted || isSubmitting}
+                        error={studentNoErrorMessage}
+                        aria-label="학번 9자리"
+                    />
                 )}
             </div>
-
-            <button
-                type="button"
-                onClick={() => setIsStudentNoMissing((prev) => !prev)}
-                disabled={isVerificationSubmitted || isSubmitting}
-                aria-pressed={isStudentNoMissing}
-                className="mt-[16px] flex items-center gap-[8px] w-full text-left disabled:opacity-50"
-            >
-                {/* pointer-events-none : 버튼 클릭으로만 토글 */}
-                <CheckBoxToggle checked={isStudentNoMissing} readOnly tabIndex={-1} className="pointer-events-none flex-none" />
-                <span className="text-r-14 text-gray-750 tracking-[-0.56px] leading-[140%]">
-                    [선택] 첨부한 서류에 학번(입학년도)이 없어요
-                </span>
-            </button>
-
-            {isStudentNoMissing && (
-                <SingleInput
-                    className="pt-[10px]"
-                    name="studentNo"
-                    value={studentNo}
-                    onChange={handleStudentNoChange}
-                    onBlur={() => setIsStudentNoTouched(true)}
-                    placeholder="학번 9자리 입력 (예: 202412345)"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={9}
-                    disabled={isVerificationSubmitted || isSubmitting}
-                    error={studentNoErrorMessage}
-                    aria-label="학번 9자리"
-                />
-            )}
-            
-            <div className="flex-1" />
 
             <div className="flex-none pb-[60px]">
                 <div className="flex flex-col items-center gap-[10px]">

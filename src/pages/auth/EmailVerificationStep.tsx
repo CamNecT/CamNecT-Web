@@ -170,7 +170,7 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
         <form onSubmit={handleSubmit(onSubmit)}>
             
             <div className="absolute inset-0 bg-white px-[25px] flex flex-col overflow-hidden">
-                <h1 className="pt-[86px] text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900 flex-none relative z-10">
+                <h1 className="pt-[20px] text-[24px] font-bold leading-[140%] tracking-[-0.6px] text-gray-900 flex-none relative z-10">
                     <p>이메일 인증을</p>
                     <p>진행해 주세요</p>
                 </h1>
