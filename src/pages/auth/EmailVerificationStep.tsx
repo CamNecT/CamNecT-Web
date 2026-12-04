@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { AxiosError } from 'axios';
+import type { AxiosError } from 'axios';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useShallow } from 'zustand/react/shallow';
@@ -10,12 +10,65 @@ import SingleInput from '../../components/common/SingleInput';
 import PopUp from '../../components/Pop-up';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useSignupStore } from '../../store/useSignupStore';
+import { getServerErrorCode } from '../../utils/getServerErrorCode';
 import { EmailDeliveryHint } from './components/EmailDeliveryHint';
 import { z } from './zod';
 
 interface EmailVerificationStepProps {
     onNext: () => void;
 }
+
+type EmailPopupConfig = { title: string; content: string };
+
+const duplicateEmailPopup: EmailPopupConfig = {
+    title: "이미 가입한 이메일이에요.",
+    content: "이 이메일로 가입한 계정에 로그인해 주세요.",
+};
+
+const getEmailVerificationErrorPopup = (error: AxiosError): EmailPopupConfig => {
+    switch (getServerErrorCode(error)) {
+        case "42032":
+            return {
+                title: "인증번호를 다시 확인해 주세요.",
+                content: "이메일로 받은 6자리 번호를 입력해 주세요.",
+            };
+        case "42030":
+        case "42031":
+            return {
+                title: "새 인증번호를 받아 주세요.",
+                content: "인증요청 버튼을 눌러 다시 받아 주세요.",
+            };
+        case "42920":
+            return {
+                title: "잠시 후 새 번호를 받아 주세요.",
+                content: "인증 시도 횟수를 초과했어요.",
+            };
+        case "41901":
+            return duplicateEmailPopup;
+        case "41902":
+            return {
+                title: "이미 사용 중인 아이디예요.",
+                content: "이전 단계에서 다른 아이디를 입력해 주세요.",
+            };
+        case "40000":
+            return {
+                title: "입력 정보를 확인해 주세요.",
+                content: "인증번호와 가입 정보를 다시 확인해 주세요.",
+            };
+        case "41010":
+        case "41020":
+        case "41904":
+            return {
+                title: "가입 정보를 확인해 주세요.",
+                content: "이전 단계에서 가입 정보를 다시 확인해 주세요.",
+            };
+        default:
+            return {
+                title: "인증을 완료하지 못했어요.",
+                content: "잠시 후 다시 시도해 주세요.",
+            };
+    }
+};
 
 // 이메일 인증 폼 검증 (zod)
 // z.object : 폼 필드별 유효성 규칙 정의. 검증 실패 시 두 번째 인자 문자열이 errors에 담김
@@ -40,7 +93,7 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
 
     const [isEmailVerificated, setIsEmailVerificated] = useState(false);
     const [emailSent, setEmailSent] = useState(false);  // 이메일 전송 여부
-    const [popUpConfig, setPopUpConfig] = useState<{ title: string; content: string } | null>(null);
+    const [popUpConfig, setPopUpConfig] = useState<EmailPopupConfig | null>(null);
 
     // 이메일 전역상태 및 가입 정보
     const { email, setEmail, getEmailVerificationData } = useSignupStore(
@@ -79,21 +132,17 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
             setEmailSent(true);
         },
         onError: (error: AxiosError) => {
-            const status = error.response?.status;
-            // 서버에서 내려주는 에러 객체의 구조에 따라 접근 (data.message)
-            const errorData = error.response?.data as { message?: string };
-            const serverMessage = errorData?.message;
-            
-            if (status === 409) {
-                // 서버에서 온 메시지가 있으면 그걸 보여주고, 없으면 기본 메시지 표시
-                setPopUpConfig({ 
-                    title: "중복된 가입정보", 
-                    content: "이미 가입된 이메일입니다." 
+            if (getServerErrorCode(error) === "41901" || error.response?.status === 409) {
+                setPopUpConfig(duplicateEmailPopup);
+            } else if (error.response?.status === 429) {
+                setPopUpConfig({
+                    title: "요청이 너무 많아요.",
+                    content: "잠시 후 인증요청 버튼을 눌러 주세요.",
                 });
             } else {
-                setPopUpConfig({ 
-                    title: "인증번호 발송 실패", 
-                    content: serverMessage || "다시 요청해 주세요" 
+                setPopUpConfig({
+                    title: "인증 메일을 보내지 못했어요.",
+                    content: "이메일 주소를 확인하고 잠시 후 다시 요청해 주세요.",
                 });
             }
 
@@ -117,23 +166,7 @@ export const EmailVerificationStep = ({ onNext }: EmailVerificationStepProps) =>
             setIsEmailVerificated(true);
         },
         onError: (error: AxiosError) => {
-            const status = error.response?.status;
-            // 서버에서 내려주는 에러 객체의 구조에 따라 접근 (data.message)
-            const errorData = error.response?.data as { message?: string };
-            const serverMessage = errorData?.message;
-            
-            if (status === 409) {
-                // 서버에서 온 메시지가 있으면 그걸 보여주고, 없으면 기본 메시지 표시
-                setPopUpConfig({ 
-                    title: "중복된 가입정보", 
-                    content: serverMessage || "이미 가입된 회원입니다." 
-                });
-            } else {
-                setPopUpConfig({ 
-                    title: "인증번호 불일치", 
-                    content: serverMessage || "인증번호가 일치하지 않습니다." 
-                });
-            }
+            setPopUpConfig(getEmailVerificationErrorPopup(error));
         }
     });
 
