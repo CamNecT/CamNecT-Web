@@ -1,12 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useShallow } from 'zustand/react/shallow';
 import { checkIdDuplicate } from '../../api/auth';
 import Button from '../../components/Button';
-import Icon from '../../components/Icon';
-import PressableMotion from '../../components/PressableMotion';
 import SingleInput from '../../components/common/SingleInput';
 import { useSignupStore } from "../../store/useSignupStore";
 import { z } from './zod';
@@ -51,9 +49,10 @@ type UserInfoFormData = z.infer<typeof userInfoSchema>;
 export const UserInfoStep = ({ onNext }: UserInfoStepProps) => {
 
     const [isUserNameChecked, setIsUserNameChecked] = useState(false);  // 아이디 중복확인 여부
-    const [isConfirmPasswordBelow, setIsConfirmPasswordBelow] = useState(false);
     const inputAreaRef = useRef<HTMLDivElement>(null);
-    const confirmPasswordRef = useRef<HTMLInputElement>(null);
+    const inputFieldsRef = useRef<HTMLDivElement>(null);
+    const scrollIndicatorRef = useRef<HTMLSpanElement>(null);
+    const scrollDragRef = useRef<{ pointerId: number; startY: number; startScrollTop: number } | null>(null);
 
     const {
         username, setUsername,
@@ -92,23 +91,74 @@ export const UserInfoStep = ({ onNext }: UserInfoStepProps) => {
     const userNameValue = useWatch({ control, name: "username" });
     const passwordValue = useWatch({ control, name: "password" });
     const confirmPasswordValue = useWatch({ control, name: "confirmPassword" });
-    const { ref: confirmPasswordFieldRef, ...confirmPasswordField } = register("confirmPassword");
 
-    // 비밀번호 확인 입력칸이 스크롤 영역 아래에 가려져 있는 동안 화살표 표시
+    // 입력 영역의 스크롤 위치를 오른쪽 막대 위치에 반영
     useEffect(() => {
         const inputArea = inputAreaRef.current;
-        const confirmPasswordInput = confirmPasswordRef.current;
-        if (!inputArea || !confirmPasswordInput) return;
+        const inputFields = inputFieldsRef.current;
+        const indicator = scrollIndicatorRef.current;
+        if (!inputArea || !inputFields || !indicator) return;
 
-        const observer = new IntersectionObserver(([entry]) => {
-            if (!entry.rootBounds) return;
+        const updateIndicator = () => {
+            const { clientHeight, scrollHeight, scrollTop } = inputArea;
+            const maxScroll = scrollHeight - clientHeight;
+            const canScroll = clientHeight > 0 && maxScroll > 0;
 
-            setIsConfirmPasswordBelow(entry.boundingClientRect.bottom > entry.rootBounds.bottom);
-        }, { root: inputArea, threshold: [0, 1] });
+            // 스크롤 영역 맨 끝에 닿기 전까지만 막대 표시 (소수점 스크롤 오차 1px 허용)
+            const showIndicator = canScroll && scrollTop < maxScroll - 1;
+            indicator.style.opacity = showIndicator ? "1" : "0";
+            indicator.style.pointerEvents = showIndicator ? "auto" : "none";
+            if (!canScroll) return;
 
-        observer.observe(confirmPasswordInput);
-        return () => observer.disconnect();
+            const progress = Math.min(1, Math.max(0, scrollTop / maxScroll));
+            const travel = clientHeight - indicator.offsetHeight;
+            indicator.style.transform = `translateY(${progress * travel}px)`;
+        };
+
+        // 화면 높이와 입력 오류 메시지로 폼 높이가 바뀔 때도 막대 갱신
+        const observer = new ResizeObserver(updateIndicator);
+        observer.observe(inputArea);
+        observer.observe(inputFields);
+        inputArea.addEventListener("scroll", updateIndicator, { passive: true });
+        updateIndicator();
+
+        return () => {
+            observer.disconnect();
+            inputArea.removeEventListener("scroll", updateIndicator);
+        };
     }, []);
+
+    const handleScrollDragStart = (event: PointerEvent<HTMLSpanElement>) => {
+        const inputArea = inputAreaRef.current;
+        if (!inputArea || event.button !== 0 || scrollDragRef.current) return;
+
+        event.preventDefault();
+        // 막대 밖으로 포인터가 이동해도 드래그를 이어서 처리
+        event.currentTarget.setPointerCapture(event.pointerId);
+        scrollDragRef.current = {
+            pointerId: event.pointerId,
+            startY: event.clientY,
+            startScrollTop: inputArea.scrollTop,
+        };
+    };
+
+    const handleScrollDragMove = (event: PointerEvent<HTMLSpanElement>) => {
+        const inputArea = inputAreaRef.current;
+        const drag = scrollDragRef.current;
+        if (!inputArea || !drag || drag.pointerId !== event.pointerId) return;
+
+        const maxScroll = inputArea.scrollHeight - inputArea.clientHeight;
+        const travel = inputArea.clientHeight - event.currentTarget.offsetHeight;
+        if (maxScroll <= 0 || travel <= 0) return;
+
+        // 막대를 움직인 거리를 실제 입력 영역의 스크롤 거리로 환산
+        const scrollDelta = (event.clientY - drag.startY) * maxScroll / travel;
+        inputArea.scrollTop = drag.startScrollTop + scrollDelta;
+    };
+
+    const handleScrollDragEnd = (event: PointerEvent<HTMLSpanElement>) => {
+        if (scrollDragRef.current?.pointerId === event.pointerId) scrollDragRef.current = null;
+    };
 
     const idCheckMutation = useMutation({
         mutationFn: checkIdDuplicate,
@@ -166,99 +216,96 @@ export const UserInfoStep = ({ onNext }: UserInfoStepProps) => {
                 {/* 2. 입력 섹션 (스크롤 가능) */}
                 {/* overflow-y-auto : 넘치면 스크롤, flex-1 : 남은 공간 차지 (유동적) */}
                 {/* 헤더 아래 84px 여백은 스크롤 영역 밖에 고정 */}
-                <div ref={inputAreaRef} className="mt-[84px] flex-1 min-h-0 overflow-y-auto overscroll-y-none space-y-[30px] scrollbar-hide">
-                    {/* 이름 */}
-                    <SingleInput 
-                        label='이름' 
-                        placeholder='이름을 입력해 주세요' 
-                        {...register("name")} 
-                        error={errors.name?.message} 
-                    /> 
-
-                    {/* 아이디 : 중복확인 버튼은 action 슬롯에 넣어 인풋과 자동 정렬 */}
-                    <SingleInput
-                        label='아이디'
-                        placeholder='아이디를 입력해 주세요'
-                        {...register("username", {
-                            onChange: () => setIsUserNameChecked(false),
-                        })}
-                        error={errors.username?.message}
-                        successMessage={isUserNameChecked ? "사용 가능한 아이디입니다" : ""}
-                        action={
-                            <Button
-                                label="중복확인"
-                                font="m-16"
-                                className="w-[74px] h-[48px] rounded-[5px] disabled:text-white"
-                                type="button"
-                                disabled={!userNameValue || !!errors.username}
-                                onClick={handleCheckUserName}
+                <div className="relative mt-[84px] flex min-h-0 flex-1 flex-col">
+                    <div
+                        ref={inputAreaRef}
+                        role="region"
+                        aria-label="가입 정보 입력란"
+                        tabIndex={0}
+                        className="min-h-0 flex-1 overflow-y-auto overscroll-y-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    >
+                        <div ref={inputFieldsRef} className="space-y-[30px]">
+                            {/* 이름 */}
+                            <SingleInput
+                                label='이름'
+                                placeholder='이름을 입력해 주세요'
+                                {...register("name")}
+                                error={errors.name?.message}
                             />
-                        }
-                    />
 
-                    {/* 비밀번호 그룹: 라벨 하나에 인풋 두 개가 '긴밀하게' 붙어있는 구조 */}
-                    <div className="space-y-[12px]">
-                        <SingleInput 
-                            label='비밀번호' 
-                            placeholder='비밀번호를 입력해 주세요' 
-                            type="password"
-                            helperText="비밀번호 조건"
-                            {...register("password")}
-                            error={errors.password?.message}
-                        /> 
-                        <SingleInput 
-                            placeholder='비밀번호 재확인' 
-                            type="password"
-                            helperText="비밀번호를 한번 더 입력해 주세요"
-                            {...confirmPasswordField}
-                            ref={input => {
-                                confirmPasswordRef.current = input;
-                                confirmPasswordFieldRef(input);
-                            }}
-                            error={errors.confirmPassword?.message}
-                            successMessage={
-                                passwordValue && 
-                                confirmPasswordValue && 
-                                passwordValue === confirmPasswordValue && 
-                                !errors.confirmPassword &&
-                                !errors.password
-                                    ? "비밀번호 설정이 완료되었습니다." 
-                                    : ""
-                            }
-                        /> 
+                            {/* 아이디 : 중복확인 버튼은 action 슬롯에 넣어 인풋과 자동 정렬 */}
+                            <SingleInput
+                                label='아이디'
+                                placeholder='아이디를 입력해 주세요'
+                                {...register("username", {
+                                    onChange: () => setIsUserNameChecked(false),
+                                })}
+                                error={errors.username?.message}
+                                successMessage={isUserNameChecked ? "사용 가능한 아이디입니다" : ""}
+                                action={
+                                    <Button
+                                        label="중복확인"
+                                        font="m-16"
+                                        className="w-[74px] h-[48px] rounded-[5px] disabled:text-white"
+                                        type="button"
+                                        disabled={!userNameValue || !!errors.username}
+                                        onClick={handleCheckUserName}
+                                    />
+                                }
+                            />
+
+                            {/* 비밀번호 그룹: 라벨 하나에 인풋 두 개가 '긴밀하게' 붙어있는 구조 */}
+                            <div className="space-y-[12px]">
+                                <SingleInput
+                                    label='비밀번호'
+                                    placeholder='비밀번호를 입력해 주세요'
+                                    type="password"
+                                    helperText="비밀번호 조건"
+                                    {...register("password")}
+                                    error={errors.password?.message}
+                                />
+                                <SingleInput
+                                    placeholder='비밀번호 재확인'
+                                    type="password"
+                                    helperText="비밀번호를 한번 더 입력해 주세요"
+                                    {...register("confirmPassword")}
+                                    error={errors.confirmPassword?.message}
+                                    successMessage={
+                                        passwordValue &&
+                                        confirmPasswordValue &&
+                                        passwordValue === confirmPasswordValue &&
+                                        !errors.confirmPassword &&
+                                        !errors.password
+                                            ? "비밀번호 설정이 완료되었습니다."
+                                            : ""
+                                    }
+                                />
+                            </div>
+
+                            {/* 전화번호 관련 주석처리 */}
+                            {/* <SingleInput
+                                label='전화번호'
+                                helperText='하이픈(-) 없이 숫자만 입력해주세요'
+                                placeholder='전화번호를 입력해 주세요'
+                                {...register("phoneNum")}
+                                error={errors.phoneNum?.message}
+                            /> */}
+                        </div>
                     </div>
-
-                    {/* 전화번호 관련 주석처리 */}
-                    {/* <SingleInput 
-                        label='전화번호' 
-                        helperText='하이픈(-) 없이 숫자만 입력해주세요' 
-                        placeholder='전화번호를 입력해 주세요' 
-                        {...register("phoneNum")}
-                        error={errors.phoneNum?.message}
-                    /> */}
+                    <span
+                        ref={scrollIndicatorRef}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -right-[25px] top-0 flex h-[90px] max-h-[75%] w-[25px] cursor-grab touch-none select-none pl-[5px] opacity-0 transition-opacity duration-300 ease-out active:cursor-grabbing"
+                        onPointerDown={handleScrollDragStart}
+                        onPointerMove={handleScrollDragMove}
+                        onLostPointerCapture={handleScrollDragEnd}
+                    >
+                        <span className="h-full w-[5px] rounded-full bg-[var(--Gray-600,#A1A1A1)]" />
+                    </span>
                 </div>
 
                 {/* 3. 하단 버튼 구역 (고정) */}
-                <div className="flex h-[40px] flex-none items-center justify-center">
-                    {isConfirmPasswordBelow && (
-                        <PressableMotion
-                            as="button"
-                            intensity="soft"
-                            type="button"
-                            aria-label="비밀번호 확인으로 이동"
-                            className="inline-flex items-center justify-center rounded-full bg-white p-[8px] shadow-[0_2px_8px_0_rgba(0,0,0,0.08)]"
-                            onClick={event => {
-                                const inputArea = inputAreaRef.current;
-                                if (!inputArea) return;
-
-                                if (event.detail === 0) confirmPasswordRef.current?.focus({ preventScroll: true });
-                                inputArea.scrollTo({ top: inputArea.scrollHeight, behavior: "smooth" });
-                            }}
-                        >
-                            <Icon name="chat_preview_arrow_down" size={14} />
-                        </PressableMotion>
-                    )}
-                </div>
+                <div className="h-[40px] flex-none" />
                 
                 <div className="flex-none pb-[60px] relative z-10 w-full flex justify-center">
                     <Button 
