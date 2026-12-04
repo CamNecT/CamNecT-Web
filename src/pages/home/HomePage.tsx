@@ -21,7 +21,7 @@ import CommunityBox from './components/CommunityBox';
 import ContestBox from './components/ContestBox';
 import PointBox from './components/PointBox';
 import { GuestHomeView } from './components/GuestHomeView';
-import { HomePushPrompt } from './components/HomePushPrompt';
+import { HomePrompts } from './components/HomePrompts';
 import RecommendBox from './components/RecommendBox';
 import { homeGreetingUser } from './homeData';
 import { mapHomeResponseToViewModel } from './homeMapper';
@@ -303,7 +303,7 @@ export const HomePage = () => {
             </div>
 
             {isAuthenticated && storedUserId && !isPending && !popUpConfig && (
-                <HomePushPrompt key={storedUserId} userId={storedUserId} />
+                <HomePrompts key={storedUserId} userId={storedUserId} />
             )}
 
             {popUpConfig && (
