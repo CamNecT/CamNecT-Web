@@ -43,6 +43,12 @@ export type AlumniApiResponse = {
   message: string;
   data: {
     content: AlumniApiItem[];
+    // 서버 명세상 두 인원 수의 의미가 다르다.
+    // - totalAlumniCount: 이름·태그 필터 적용 전, 현재 사용자가 탐색할 수 있는 전체 동문 수
+    // - totalElements: 이름과 선택한 태그를 모두 만족하는 동문 수 (화면 표시에 사용)
+    // numberOfElements는 이번 페이지에 담긴 인원이라 둘과 다르다.
+    totalAlumniCount?: number;
+    totalElements?: number;
     pageable: {
       pageNumber: number;
       pageSize: number;
