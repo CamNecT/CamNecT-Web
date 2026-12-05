@@ -19,6 +19,7 @@ import { shouldSkipLocalErrorUI } from '../../utils/getGlobalNetworkErrorType';
 import AlumniCoffeeChatButton from './components/AlumniCoffeeChatButton';
 import { GuestAlumniSearch } from './components/GuestAlumniSearch';
 import { useAlumniChatRoom } from './hooks/useAlumniChatRoom';
+import { useAlumniScrollRestore, useRestoredAlumniSearch } from './hooks/useAlumniSearchRestore';
 import defaultImg from "../../assets/image/defaultProfileImg.png"
 import { useAuthStore } from '../../store/useAuthStore';
 import { getAlumniSearchError } from './utils/alumniSearchError';
@@ -40,11 +41,13 @@ const MemberAlumniSearch = () => {
   const [chatRoomError, setChatRoomError] = useState<(RequestErrorPopupConfig & { title?: string; content?: string }) | null>(null);
   const { openChatRoom, pendingOpponentId } = useAlumniChatRoom(setChatRoomError);
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  // 뒤로가기로 돌아온 경우 이전 검색어·태그로 시작해야 같은 목록(같은 query key)을 캐시에서 바로 그릴 수 있다.
+  const restoredSearch = useRestoredAlumniSearch(meUserId);
+  const [searchTerm, setSearchTerm] = useState(restoredSearch?.searchTerm ?? '');
+  const [selectedTags, setSelectedTags] = useState<string[]>(restoredSearch?.selectedTags ?? []);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [dismissedSearchError, setDismissedSearchError] = useState<Error | null>(null);
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState(restoredSearch?.searchTerm.trim() ?? '');
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const { filterCategories, filterTags, mapTagNamesToIds } = useTagList();
   const trimmedSearchTerm = searchTerm.trim();
@@ -93,6 +96,9 @@ const MemberAlumniSearch = () => {
       !lastPage.last && lastPage.number === pageParam ? pageParam + 1 : undefined,
   });
 
+  // 검색 결과 수(이름·태그 조건을 모두 만족하는 동문 수)는 페이지마다 같은 값이므로 첫 페이지 값을 쓴다. 값이 없으면 화면에서 숨긴다.
+  const matchedAlumniCount = data?.pages[0]?.totalElements;
+
   const isDebouncing = trimmedSearchTerm !== debouncedSearchTerm;
   const isSearching = isDebouncing || isPending || isPlaceholderData;
   const searchError = !data && error && !isDebouncing ? getAlumniSearchError(error) : null;
@@ -102,6 +108,13 @@ const MemberAlumniSearch = () => {
     ? getRequestErrorKind(error)
     : undefined;
   const canLoadMore = !isSearching && hasNextPage;
+  useAlumniScrollRestore({
+    meUserId,
+    searchTerm,
+    selectedTags,
+    restored: restoredSearch,
+    isListReady: Boolean(data) && !isSearching,
+  });
   const isInitialLoading = !isDebouncing && isPending && !data && !debouncedSearchTerm && selectedTags.length === 0;
   const alumniItems = useMemo(() => {
     if (!data) return [];
@@ -205,6 +218,12 @@ const MemberAlumniSearch = () => {
 
         {/* 동문 카드 리스트 */}
         <div className='flex flex-col gap-[5px]'>
+          {/* 검색 결과 동문 수: Figma 기준 카드와 8px 간격(리스트 gap 5px + 3px) */}
+          {!searchError && typeof matchedAlumniCount === 'number' && (
+            <p className='mb-[3px] text-r-14 text-[color:var(--ColorGray3,#646464)]'>
+              {matchedAlumniCount.toLocaleString('ko-KR')}명
+            </p>
+          )}
           {searchError && (
             <div role='alert' className='flex flex-col gap-[10px] py-[20px] text-center'>
               <p className='text-sb-16-hn'>{searchError.title}</p>
@@ -330,6 +349,8 @@ const MemberAlumniSearch = () => {
         }}
         categories={filterCategories}
         allTags={filterTags}
+        // 서버는 tags를 배열로 받아 선택한 태그를 모두 만족하는 동문만 돌려준다. 기획상 최대 3개까지 선택한다.
+        maxSelected={3}
       />
       <PopUp isOpen={isInitialLoading} type="loading" />
       {chatRoomError && (
