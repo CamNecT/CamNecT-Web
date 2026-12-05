@@ -339,6 +339,8 @@ const MemberAlumniSearch = () => {
         }}
         categories={filterCategories}
         allTags={filterTags}
+        // 서버는 tags를 배열로 받아 선택한 태그를 모두 만족하는 동문만 돌려준다. 기획상 최대 3개까지 선택한다.
+        maxSelected={3}
       />
       <PopUp isOpen={isInitialLoading} type="loading" />
       {chatRoomError && (
