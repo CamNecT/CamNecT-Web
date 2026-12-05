@@ -8,6 +8,7 @@ import Icon from "../../components/Icon";
 import PopUp from "../../components/Pop-up";
 import { useAuthRedirect } from "../../hooks/useAuthRedirect";
 import { useAuthStore } from "../../store/useAuthStore";
+import { useSignupStore } from "../../store/useSignupStore";
 import { LastSplashPage } from "../onboarding/LastSplashPage";
 
 const Logo = ({ className }: { className?: string }) => {
@@ -67,6 +68,11 @@ export const LoginPage = () => {
         // ADMIN_PENDING: accessToken 자리에 가입용 VERIFICATION 토큰이 내려오고 refreshToken은 null
         // 정식 토큰으로 저장하면 미승인 사용자가 로그인 사용자로 잘못 취급되므로 signupToken으로만 보관
         setSignupLogin(accessToken, user);
+      }
+
+      if (nextStep === 'DOCUMENT_REQUIRED') {
+        // 이전 서류 제출 상태 초기화
+        useSignupStore.setState({ verificationFile: null, isVerificationSubmitted: false });
       }
 
       if (nextStep === 'HOME') {
