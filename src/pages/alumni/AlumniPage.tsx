@@ -93,6 +93,9 @@ const MemberAlumniSearch = () => {
       !lastPage.last && lastPage.number === pageParam ? pageParam + 1 : undefined,
   });
 
+  // 검색 결과 수(이름·태그 조건을 모두 만족하는 동문 수)는 페이지마다 같은 값이므로 첫 페이지 값을 쓴다. 값이 없으면 화면에서 숨긴다.
+  const matchedAlumniCount = data?.pages[0]?.totalElements;
+
   const isDebouncing = trimmedSearchTerm !== debouncedSearchTerm;
   const isSearching = isDebouncing || isPending || isPlaceholderData;
   const searchError = !data && error && !isDebouncing ? getAlumniSearchError(error) : null;
@@ -205,6 +208,12 @@ const MemberAlumniSearch = () => {
 
         {/* 동문 카드 리스트 */}
         <div className='flex flex-col gap-[5px]'>
+          {/* 검색 결과 동문 수: Figma 기준 카드와 8px 간격(리스트 gap 5px + 3px) */}
+          {!searchError && typeof matchedAlumniCount === 'number' && (
+            <p className='mb-[3px] text-r-14 text-[color:var(--ColorGray3,#646464)]'>
+              {matchedAlumniCount.toLocaleString('ko-KR')}명
+            </p>
+          )}
           {searchError && (
             <div role='alert' className='flex flex-col gap-[10px] py-[20px] text-center'>
               <p className='text-sb-16-hn'>{searchError.title}</p>
