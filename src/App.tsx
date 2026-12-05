@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { matchPath, Outlet, useLocation, useMatches } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { matchPath, Outlet, useLocation, useMatches, type Location } from 'react-router-dom';
 import GlobalOfflineBanner from './components/GlobalOfflineBanner';
 import { ScrollToTop } from './components/ScrollToTop';
 import { useUnreadCountQuery } from './hooks/useChatQuery';
@@ -91,7 +91,8 @@ const getPageMetadata = (pathname: string, search: string): PageMetadata => {
 
 function App() {
   const [isLoaded, setIsLoaded] = useState(false);
-  const { pathname, search } = useLocation();
+  const restoredScrollLocationRef = useRef<Location | null>(null); // 스크롤을 복원한 화면의 Location을 하위 화면과 공유함
+  const { pathname, search } = useLocation(); // 현재 URL의 경로와 쿼리 문자열을 가져옴
   const routeHandle = useMatches().at(-1)?.handle as { managesPageMetadata?: boolean } | undefined;
 
   // 홈·목록은 URL 기준, 글 상세는 API 응답 기준으로 제목·설명 설정
@@ -126,9 +127,9 @@ function App() {
       {pathname === '/' && (
         <script type="application/ld+json">{siteNameStructuredData}</script>
       )}
-      <ScrollToTop/>
+      <ScrollToTop restoredScrollLocationRef={restoredScrollLocationRef} />
       <PushDeviceContext.Provider value={pushDevice}>
-        <Outlet/>
+        <Outlet context={restoredScrollLocationRef} />
       </PushDeviceContext.Provider>
       <GlobalOfflineBanner />
     </div>
