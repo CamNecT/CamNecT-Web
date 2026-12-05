@@ -19,6 +19,7 @@ import { shouldSkipLocalErrorUI } from '../../utils/getGlobalNetworkErrorType';
 import AlumniCoffeeChatButton from './components/AlumniCoffeeChatButton';
 import { GuestAlumniSearch } from './components/GuestAlumniSearch';
 import { useAlumniChatRoom } from './hooks/useAlumniChatRoom';
+import { useAlumniScrollRestore, useRestoredAlumniSearch } from './hooks/useAlumniSearchRestore';
 import defaultImg from "../../assets/image/defaultProfileImg.png"
 import { useAuthStore } from '../../store/useAuthStore';
 import { getAlumniSearchError } from './utils/alumniSearchError';
@@ -40,11 +41,13 @@ const MemberAlumniSearch = () => {
   const [chatRoomError, setChatRoomError] = useState<(RequestErrorPopupConfig & { title?: string; content?: string }) | null>(null);
   const { openChatRoom, pendingOpponentId } = useAlumniChatRoom(setChatRoomError);
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  // 뒤로가기로 돌아온 경우 이전 검색어·태그로 시작해야 같은 목록(같은 query key)을 캐시에서 바로 그릴 수 있다.
+  const restoredSearch = useRestoredAlumniSearch(meUserId);
+  const [searchTerm, setSearchTerm] = useState(restoredSearch?.searchTerm ?? '');
+  const [selectedTags, setSelectedTags] = useState<string[]>(restoredSearch?.selectedTags ?? []);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [dismissedSearchError, setDismissedSearchError] = useState<Error | null>(null);
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState(restoredSearch?.searchTerm.trim() ?? '');
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const { filterCategories, filterTags, mapTagNamesToIds } = useTagList();
   const trimmedSearchTerm = searchTerm.trim();
@@ -105,6 +108,13 @@ const MemberAlumniSearch = () => {
     ? getRequestErrorKind(error)
     : undefined;
   const canLoadMore = !isSearching && hasNextPage;
+  useAlumniScrollRestore({
+    meUserId,
+    searchTerm,
+    selectedTags,
+    restored: restoredSearch,
+    isListReady: Boolean(data) && !isSearching,
+  });
   const isInitialLoading = !isDebouncing && isPending && !data && !debouncedSearchTerm && selectedTags.length === 0;
   const alumniItems = useMemo(() => {
     if (!data) return [];
