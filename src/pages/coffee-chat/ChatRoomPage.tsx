@@ -157,6 +157,7 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
     // ---------- 메시지 관련  ----------
     const messageListRef = useRef<HTMLDivElement>(null); // 메시지 목록 전체 참조
     const isNearBottomRef = useRef(false); // 마지막으로 측정한 하단 근접 여부
+    const previousMessagesRef = useRef<ChatMessage[]>([]); // 직전 화면에 반영된 전체 메시지 목록
     const candidateRef = useRef<HTMLDivElement>(null); // 최신 상대 메시지 말풍선 참조
     const latestMessageRef = useRef<HTMLDivElement>(null);// 마지막 메시지 말풍선 참조
 
@@ -563,10 +564,22 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
         isNearBottomRef.current = listBottom - visibleBottom <= NEAR_BOTTOM_THRESHOLD_PX;
     }, []);
 
-    // 초기 배치·메시지 목록·하단 고정 영역 높이 변경 시 화면 표시 전 재측정
+    // 상대 메시지 수신 시 자동 이동
     useLayoutEffect(() => {
+        const previousMessages = previousMessagesRef.current; // 이전 목록 갱신
+        previousMessagesRef.current = allMessages; // 현재 메시지 저장
+
+        if (isReady && !isSearching && isNearBottomRef.current && candidateId !== undefined) {
+            // 읽음 표시만 바뀐 경우를 제외하기 위해 직전 목록에 없던 ID인지 확인
+            const isNewMessage = !previousMessages.some((message) => message.id === candidateId);
+            if (isNewMessage) {
+                window.scrollTo(0, document.documentElement.scrollHeight);
+            }
+        }
+
+        // 새 말풍선 높이의 영향 무시
         updateNearBottom();
-    }, [updateNearBottom, isReady, localMessages, bottomAreaHeight]);
+    }, [updateNearBottom, isReady, isSearching, candidateId, allMessages, localMessages, bottomAreaHeight]);
 
     // 스크롤·화면 크기 변경 시 재렌더링 없이 하단 근접 여부 갱신
     useEffect(() => {
