@@ -869,6 +869,15 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                         const isSameAsPrev = isSameMinuteGroup(msg, previousMessage);
                         const isSameAsNext = isSameMinuteGroup(msg, localMessages[index + 1]);
 
+                        // 같은 분 묶음은 3px, 내 시간차 메시지는 7px, 답장이나 상대 프로필 시작은 10px
+                        const continuesMyMessages = isMe && previousMessage?.senderId === myId;
+                        let rowSpacing = 'mt-[10px]';
+                        if (isSameAsPrev) {
+                            rowSpacing = 'mt-[3px]';
+                        } else if (!previousMessage || continuesMyMessages) {
+                            rowSpacing = 'mt-[7px]';
+                        }
+
                         // 두 말풍선이 화면에서도 연달아 보일 때만 두 번째의 위쪽 모서리를 각지게 처리
                         const isSecondOfPair = previousMessage && bubblePairs.get(msg.id) === previousMessage.id;
                         let bubbleRounding = 'rounded-[20px]';
@@ -909,7 +918,7 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                                     </div>
                                 )}
 
-                                <div className={`flex w-full ${isMe ? 'justify-end' : 'justify-start'} ${isSameAsPrev ? 'mt-[3px]' : 'mt-[7px]'}`}>
+                                <div className={`flex w-full ${isMe ? 'justify-end' : 'justify-start'} ${rowSpacing}`}>
                                     <div className={`flex ${isMe ? 'flex-row-reverse' : 'flex-row'} items-end gap-[6px] max-w-[80%]`}>
 
                                         {/* 상대 프로필 영역 (연속 메시지도 공간 유지) */}
