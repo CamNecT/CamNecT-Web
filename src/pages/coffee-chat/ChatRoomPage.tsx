@@ -35,27 +35,31 @@ const isSameMinuteGroup = (message: ChatMessage, neighbor?: ChatMessage) =>
     neighbor !== undefined && message.senderId === neighbor.senderId &&
     dayjs(message.createdAt).isSame(neighbor.createdAt, 'minute');
 
-// 서로 다른 분의 말풍선을 두 건씩 짝지어 두 번째 메시지 ID로 첫 번째 메시지 ID를 찾음
-const getBubblePairs = (messages: ChatMessage[]) => {
+// 내가 서로 다른 분에 보낸 말풍선만 짝지어 두 번째 메시지 ID로 첫 번째 메시지 ID를 찾음
+const getBubblePairs = (messages: ChatMessage[], myId: string) => {
     const firstIdBySecondId = new Map<string, string>();
     let unpairedMessage: ChatMessage | undefined;
 
     messages.forEach((message, index) => {
+        // 상대 메시지는 짝을 끊고 같은 분 묶음 기준으로만 표시
+        if (message.senderId !== myId) {
+            unpairedMessage = undefined;
+            return;
+        }
+
         // 같은 분에 다음 메시지가 있으면 기존 짝을 끊고, 묶음의 마지막 메시지부터 새 짝 시작
         if (isSameMinuteGroup(message, messages[index + 1])) {
             unpairedMessage = undefined;
             return;
         }
 
-        // 상대의 답장이나 날짜 구분선 뒤에서는 새 짝 시작
-        if (!unpairedMessage || unpairedMessage.senderId !== message.senderId ||
-            !dayjs(message.createdAt).isSame(unpairedMessage.createdAt, 'day')) {
+        // 기다리는 메시지가 없거나 날짜가 바뀌면 새 짝 시작
+        if (!unpairedMessage || !dayjs(message.createdAt).isSame(unpairedMessage.createdAt, 'day')) {
             unpairedMessage = message;
             return;
         }
 
         firstIdBySecondId.set(message.id, unpairedMessage.id);
-        unpairedMessage = undefined;
     });
 
     return firstIdBySecondId;
@@ -352,7 +356,7 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
     }, [chatRoomData?.messages, socketMessages, pendingMessages, myId, roomId]);
 
     // 검색으로 중간 답장이 가려져도 새로운 짝이 생기지 않도록 전체 대화 기준으로 계산
-    const bubblePairs = useMemo(() => getBubblePairs(allMessages), [allMessages]);
+    const bubblePairs = useMemo(() => getBubblePairs(allMessages, myId), [allMessages, myId]);
 
     // ---------- 대화 검색 ----------
     // 검색어 필터링 결과 (현재 화면의 메시지 목록)
@@ -879,11 +883,11 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                             rowSpacing = 'mt-[7px]';
                         }
 
-                        // 두 말풍선이 화면에서도 연달아 보일 때만 두 번째의 위쪽 모서리를 각지게 처리
-                        const isSecondOfPair = previousMessage && bubblePairs.get(msg.id) === previousMessage.id;
+                        // 내 말풍선만 짝의 두 번째일 때 오른쪽 위를 각지게 처리
+                        const isSecondOfPair = isMe && previousMessage && bubblePairs.get(msg.id) === previousMessage.id;
                         let bubbleRounding = 'rounded-[20px]';
                         if (isSecondOfPair) {
-                            bubbleRounding += isMe ? ' rounded-tr-none' : ' rounded-tl-none';
+                            bubbleRounding += ' rounded-tr-none';
                         } else if (!isSameAsNext) {
                             bubbleRounding += isMe ? ' rounded-br-none' : ' rounded-bl-none';
                         }
