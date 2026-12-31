@@ -60,6 +60,7 @@ const getBubblePairs = (messages: ChatMessage[], myId: string) => {
         }
 
         firstIdBySecondId.set(message.id, unpairedMessage.id);
+        unpairedMessage = undefined; // 짝이 완성되면 다음 메시지부터 새 짝 시작
     });
 
     return firstIdBySecondId;
