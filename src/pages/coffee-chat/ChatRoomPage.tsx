@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
 // [모바일 LAN UI 테스트 전용] 아래 import 활성화
@@ -26,6 +26,45 @@ import { ChatDropdown } from "./components/ChatDropdown";
 import { ChatRoomInfo } from "./components/ChatRoomInfo";
 import { NewMessagePreview } from "./components/NewMessagePreview";
 import { TypingArea } from "./components/TypingArea";
+
+// 메시지 목록 하단 근접 판단 기준 (Stream Chat React SDK의 scrolledUpThreshold 기본값 참고)
+const NEAR_BOTTOM_THRESHOLD_PX = 200;
+
+// 같은 사람이 시계상 같은 분에 연속으로 보낸 메시지만 하나로 묶음
+const isSameMinuteGroup = (message: ChatMessage, neighbor?: ChatMessage) =>
+    neighbor !== undefined && message.senderId === neighbor.senderId &&
+    dayjs(message.createdAt).isSame(neighbor.createdAt, 'minute');
+
+// 내가 서로 다른 분에 보낸 말풍선만 짝지어 두 번째 메시지 ID로 첫 번째 메시지 ID를 찾음
+const getBubblePairs = (messages: ChatMessage[], myId: string) => {
+    const firstIdBySecondId = new Map<string, string>();
+    let unpairedMessage: ChatMessage | undefined;
+
+    messages.forEach((message, index) => {
+        // 상대 메시지는 짝을 끊고 같은 분 묶음 기준으로만 표시
+        if (message.senderId !== myId) {
+            unpairedMessage = undefined;
+            return;
+        }
+
+        // 같은 분에 다음 메시지가 있으면 기존 짝을 끊고, 묶음의 마지막 메시지부터 새 짝 시작
+        if (isSameMinuteGroup(message, messages[index + 1])) {
+            unpairedMessage = undefined;
+            return;
+        }
+
+        // 기다리는 메시지가 없거나 날짜가 바뀌면 새 짝 시작
+        if (!unpairedMessage || !dayjs(message.createdAt).isSame(unpairedMessage.createdAt, 'day')) {
+            unpairedMessage = message;
+            return;
+        }
+
+        firstIdBySecondId.set(message.id, unpairedMessage.id);
+        unpairedMessage = undefined; // 짝이 완성되면 다음 메시지부터 새 짝 시작
+    });
+
+    return firstIdBySecondId;
+};
 
 export const ChatRoomPage = () => {
     const { id } = useParams<{ id: string }>();
@@ -100,12 +139,10 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
     const [measuredBottomAreaHeight, setMeasuredBottomAreaHeight] = useState(0);
 
     // ---------- 메시지 관련 ----------
-    // 화면 아래의 최신 상대 메시지 ID (미리보기 후보)
-    const [belowCandidateMessageId, setBelowCandidateMessageId] = useState<string | null>(null);  
-    // 확인된 미리보기 메시지 ID
-    const [seenCandidateMessageId, setSeenCandidateMessageId] = useState<string | null>(null);
-    // 화면 아래의 마지막 메시지 ID
-    const [belowLastMessageId, setBelowLastMessageId] = useState<string | null>(null);
+    // 현재 위치에 따라 미리보기·아래 버튼의 표시 여부 결정
+    const [isNearBottom, setIsNearBottom] = useState(false);
+    // 하단에서 200px을 초과한 위치에서 받은 상대 메시지 중 가장 최근 ID
+    const [previewMessageId, setPreviewMessageId] = useState<string | null>(null);
 
     // ---------- 채팅방 메뉴 ----------
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -152,8 +189,9 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
     const previousBottomAreaHeightRef = useRef(0);
 
     // ---------- 메시지 관련  ----------
-    const candidateRef = useRef<HTMLDivElement>(null); // 최신 상대 메시지 말풍선 참조
-    const latestMessageRef = useRef<HTMLDivElement>(null);// 마지막 메시지 말풍선 참조
+    const messageListRef = useRef<HTMLDivElement>(null); // 메시지 목록 전체 참조
+    const isNearBottomRef = useRef(false); // 수신 직전 위치 판단용 (마지막 측정 결과)
+    const previousMessagesRef = useRef<ChatMessage[]>([]); // 직전 화면에 반영된 전체 메시지 목록
 
     // ======================== 일반 변수 · 파생 값 ========================
 
@@ -210,19 +248,7 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
         }
     }
 
-    const previewMessageCandidate = latestOpponentMessage ? {
-        id: String(latestOpponentMessage.messageId), // 같은 내용의 메시지 구별용
-        message: latestOpponentMessage.message,
-    } : null;
-
-    const candidateId = previewMessageCandidate?.id;
-    // 미리보기 후보 관찰 가능 여부 (화면 준비·검색 종료·후보 존재·미확인)
-    const canObservePreviewCandidate = isReady && !isSearching &&
-        !!candidateId && seenCandidateMessageId !== candidateId;
-
-    // 미리보기 표시 조건 (검색 중 제외·화면 아래·미확인)
-    const isPreviewVisible= !isSearching && candidateId != null &&
-        belowCandidateMessageId === candidateId && seenCandidateMessageId !== candidateId;
+    const candidateId = latestOpponentMessage ? String(latestOpponentMessage.messageId) : undefined;
 
     // ---------- 상단 연결 안내 (비활성) ----------
     // 오프라인 안내는 GlobalOfflineBanner 담당
@@ -330,6 +356,9 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
         );
     }, [chatRoomData?.messages, socketMessages, pendingMessages, myId, roomId]);
 
+    // 검색으로 중간 답장이 가려져도 새로운 짝이 생기지 않도록 전체 대화 기준으로 계산
+    const bubblePairs = useMemo(() => getBubblePairs(allMessages, myId), [allMessages, myId]);
+
     // ---------- 대화 검색 ----------
     // 검색어 필터링 결과 (현재 화면의 메시지 목록)
     const localMessages = useMemo(() => {
@@ -353,13 +382,10 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
     }, [localMessages, myId]);
 
     // ---------- 최근 메시지 이동 관련 ----------
-    // 화면 목록의 마지막 메시지
-    const latestMessage = localMessages.at(-1);
-    const latestMessageId = latestMessage?.id;
-    const isRecentMessageButtonVisible =
-        isReady && latestMessage != null &&
-        belowLastMessageId === latestMessageId &&
-        !isPreviewVisible;
+    // 하단에서 200px을 초과한 경우에만 표시 (새 메시지 미리보기 우선)
+    const showBottomControl = isReady && !isSearching && !isNearBottom && localMessages.length > 0;
+    const isPreviewVisible = showBottomControl && previewMessageId === candidateId;
+    const isRecentMessageButtonVisible = showBottomControl && !isPreviewVisible;
 
     // ==================== 외부 동기화 · 화면 배치 (useEffect / useLayoutEffect) ====================
 
@@ -416,82 +442,6 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
         removePendingMessage,
     ]);
 
-    // ---------- 새 메시지 미리보기 ----------
-    // 후보 위치 감지 (노출 시 확인·화면 아래일 때 표시)
-    useEffect(() => {
-        if (!canObservePreviewCandidate) return;
-
-        const messageElement = candidateRef.current; // 관찰할 말풍선 (상대의 최근 메시지)
-        // 말풍선 DOM 미연결 시 관찰 생략
-        if (!messageElement) return; 
-
-        // 대상 요소와 뷰포트의 교차 상태 변화를 비동기로 감지
-        const observer = new IntersectionObserver(
-            // 브라우저의 관찰결과를 실행하는 함수 (entry : 관찰결과)
-            ([entry]) => {
-                // 1) 화면 노출 → 확인 처리
-                if (entry.isIntersecting) {
-                    setSeenCandidateMessageId(candidateId);
-                    setBelowCandidateMessageId(null);
-                }
-                // 2) 화면 아래 → 미리보기 후보 등록
-                else if (
-                    // 말풍선 위쪽 끝 <-> 관찰영역 아래쪽 끝
-                    entry.boundingClientRect.top >=
-                    (entry.rootBounds?.bottom ?? window.innerHeight)
-                ) {
-                    setBelowCandidateMessageId(candidateId);
-                }
-                // 3) 화면 위 → 미리보기 숨김
-                else {
-                    setBelowCandidateMessageId(null);
-                }
-            },
-            // 하단 고정 영역만큼 관찰 영역 축소 (가려진 말풍선 제외)
-            { rootMargin: `0px 0px -${bottomAreaHeight}px 0px` }
-        );
-
-        observer.observe(messageElement); // 후보 메시지를 관찰대상에 등록
-
-        return () => observer.disconnect();
-    }, [candidateId, canObservePreviewCandidate, bottomAreaHeight]);
-
-    // ---------- 최근 메시지 visible 탐지 ----------
-    useEffect(() => {
-        if (!latestMessageId) return;
-
-        const messageElement = latestMessageRef.current;
-        // 말풍선 DOM 미연결 시 관찰 생략
-        if (!messageElement) return; 
-
-        const observer = new IntersectionObserver(
-            ([entry]) => {
-                // 1) 화면 노출 → 확인 처리
-                if (entry.isIntersecting) {
-                    setBelowLastMessageId(null);
-                }
-                // 2) 화면 아래 → 미리보기 후보 등록
-                else if (
-                    // 말풍선 위쪽 끝 <-> 관찰영역 아래쪽 끝
-                    entry.boundingClientRect.top >=
-                    (entry.rootBounds?.bottom ?? window.innerHeight)
-                ) {
-                    setBelowLastMessageId(latestMessageId);
-                }
-                // 3) 화면 위 → 미리보기 숨김
-                else {
-                    setBelowLastMessageId(null);
-                }
-            },
-            // 하단 고정 영역만큼 관찰 영역 축소 (가려진 말풍선 제외)
-            { rootMargin: `0px 0px -${bottomAreaHeight}px 0px` }
-        );
-
-        observer.observe(messageElement);
-
-        return () => observer.disconnect();
-    }, [latestMessageId, bottomAreaHeight])
-
     // ---------- 하단 고정 영역 높이·스크롤 보정 ----------
     // 최초 높이·표시 전환을 화면을 그리기 전에 반영하고, 이후 크기 변화도 관찰
     useLayoutEffect(() => {
@@ -543,6 +493,62 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
             }
         }
     }, [isLoading, localMessages.length, isReady]);
+
+    // 최근 메시지 ~ visible 영역 거리 계산
+    const updateNearBottom = useCallback((newMessageId?: string) => {
+        const messageList = messageListRef.current;
+        if (!messageList) return;
+
+        const listBottom = messageList.getBoundingClientRect().bottom; // 메시지 영역 최하단까지 거리
+
+        // 하단 고정 영역이 있으면 해당 영역의 위쪽 끝, 없으면 뷰포트 하단 기준
+        const visibleBottom = bottomAreaRef.current?.getBoundingClientRect().top ?? window.innerHeight;
+        const nearBottom = listBottom - visibleBottom <= NEAR_BOTTOM_THRESHOLD_PX;
+
+        // 200px 경계를 넘을 때만 상태 갱신
+        if (isNearBottomRef.current !== nearBottom) {
+            isNearBottomRef.current = nearBottom;
+            setIsNearBottom(nearBottom);
+
+            // 하단 근처까지 내려오면 미리보기 해제 (다시 올라가도 이전 메시지는 표시하지 않음)
+            if (nearBottom) setPreviewMessageId(null);
+        }
+
+        // 200px밖 & 새 메시지
+        if (!nearBottom && newMessageId !== undefined) {
+            setPreviewMessageId(newMessageId); // 미리보기 메시지 갱신
+        }
+    }, []);
+
+    // 상대 메시지 수신 시 자동 이동·미리보기 분기
+    useLayoutEffect(() => {
+        const previousMessages = previousMessagesRef.current; // 이번 비교대상 메시지들
+        previousMessagesRef.current = allMessages; // 다음 비교대상 메시지들
+
+        // 읽음 표시만 바뀐 경우를 제외하기 위해 직전 목록에 없던 ID인지 확인
+        const isNewMessage = isReady && !isSearching && candidateId !== undefined &&
+            !previousMessages.some((message) => message.id === candidateId);
+
+        // 새 말풍선이 추가되기 직전에 측정한 위치 기준
+        if (isNewMessage && isNearBottomRef.current) {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+        }
+
+        // 하단 거리 재측정 및 미리보기 갱신
+        updateNearBottom(isNewMessage ? candidateId : undefined);
+    }, [updateNearBottom, isReady, isSearching, candidateId, allMessages, localMessages, bottomAreaHeight]);
+
+    // 스크롤·화면 크기 변경 시 하단 근접 여부 갱신
+    useEffect(() => {
+        const handleViewportChange = () => updateNearBottom();
+        window.addEventListener("scroll", handleViewportChange, { passive: true });
+        window.addEventListener("resize", handleViewportChange);
+
+        return () => {
+            window.removeEventListener("scroll", handleViewportChange);
+            window.removeEventListener("resize", handleViewportChange);
+        };
+    }, [updateNearBottom]);
 
     // ---------- 안 읽은 메시지 개수 동기화 ----------
     // 언마운트 시 전역 개수 캐시 무효화
@@ -682,16 +688,9 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
     }
 
     // ---------- 메시지 이동 관련 ----------
-    // 미리보기 확인 처리·대화 하단 즉시 이동
-    const handlePreviewClick = () => {
-        if (!candidateId) return;
-
-        setSeenCandidateMessageId(candidateId);
-        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" })
-    }
-
-    // 아래 버튼 클릭시 하단 즉시 이동
+    // 미리보기·아래 버튼 클릭 시 미리보기 해제 후 대화 하단으로 즉시 이동
     const handleLatestClick = () => {
+        setPreviewMessageId(null);
         window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" })
     }
 
@@ -863,7 +862,7 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                 {!isLoading && chatRoomData && isSearching && roomSearchQuery.trim() && localMessages.length === 0 && (
                     <EmptyState message='검색 결과가 없습니다.' />
                 )}
-                <div className="flex flex-col mt-[40px] px-[25px] select-none">
+                <div ref={messageListRef} className="flex flex-col mt-[40px] px-[25px] select-none">
                     {localMessages.map((msg, index) => {
                         const isMe = String(msg.senderId) === myId;
                         const clientMessageId = msg.clientMessageId; // 재전송·전송 취소 시 로컬 대기 메시지를 식별
@@ -872,16 +871,27 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                         const showDateDivider = index === 0 || !dayjs(msg.createdAt).isSame(dayjs(localMessages[index - 1].createdAt), 'day');
 
                         // 연속 메시지 묶음 (같은 작성자·같은 분)
-                        const isSameAsPrev = index > 0 && msg.senderId === localMessages[index - 1].senderId
-                            && dayjs(msg.createdAt).isSame(dayjs(localMessages[index - 1].createdAt), 'minute');
+                        const previousMessage = localMessages[index - 1];
+                        const isSameAsPrev = isSameMinuteGroup(msg, previousMessage);
+                        const isSameAsNext = isSameMinuteGroup(msg, localMessages[index + 1]);
 
-                        const isSameAsNext = index < localMessages.length - 1 && msg.senderId === localMessages[index + 1].senderId
-                            && dayjs(msg.createdAt).isSame(dayjs(localMessages[index + 1].createdAt), 'minute');
+                        // 같은 분 묶음은 3px, 내 시간차 메시지는 7px, 답장이나 상대 프로필 시작은 10px
+                        const continuesMyMessages = isMe && previousMessage?.senderId === myId;
+                        let rowSpacing = 'mt-[10px]';
+                        if (isSameAsPrev) {
+                            rowSpacing = 'mt-[3px]';
+                        } else if (!previousMessage || continuesMyMessages) {
+                            rowSpacing = 'mt-[7px]';
+                        }
 
-                        // 말풍선 곡률 (중간 메시지 둥글게·마지막 메시지 꼬리 노출)
-                        const bubbleRounding = isMe
-                            ? (isSameAsNext ? 'rounded-[20px]' : 'rounded-l-[20px] rounded-br-[20px] rounded-tr-none')
-                            : (isSameAsNext ? 'rounded-[20px]' : 'rounded-t-[20px] rounded-br-[20px] rounded-bl-none');
+                        // 내 말풍선만 짝의 두 번째일 때 오른쪽 위를 각지게 처리
+                        const isSecondOfPair = isMe && previousMessage && bubblePairs.get(msg.id) === previousMessage.id;
+                        let bubbleRounding = 'rounded-[20px]';
+                        if (isSecondOfPair) {
+                            bubbleRounding += ' rounded-tr-none';
+                        } else if (!isSameAsNext) {
+                            bubbleRounding += isMe ? ' rounded-br-none' : ' rounded-bl-none';
+                        }
 
                         // 전송 상태별 문구·재전송 메뉴 분기
                         const isPending = msg.deliveryState === 'pending';
@@ -914,7 +924,7 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                                     </div>
                                 )}
 
-                                <div className={`flex w-full ${isMe ? 'justify-end' : 'justify-start'} ${isSameAsPrev ? 'mt-[3px]' : 'mt-[7px]'}`}>
+                                <div className={`flex w-full ${isMe ? 'justify-end' : 'justify-start'} ${rowSpacing}`}>
                                     <div className={`flex ${isMe ? 'flex-row-reverse' : 'flex-row'} items-end gap-[6px] max-w-[80%]`}>
 
                                         {/* 상대 프로필 영역 (연속 메시지도 공간 유지) */}
@@ -946,18 +956,17 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                                             </div>
                                         )}
 
-                                        <div className={`flex min-w-0 flex-col ${isMe ? 'items-end' : 'items-start'} pt-[3px] gap-[7px]`}>
+                                        {/* 내 말풍선은 행 간격만 적용하고 상대 이름 위에만 상단 여백 추가 */}
+                                        <div className={`flex min-w-0 flex-col ${isMe ? 'items-end' : 'items-start'} ${isMe || isSameAsPrev ? '' : 'pt-[3px]'} gap-[7px]`}>
                                             {!isMe && !isSameAsPrev && (
                                                 <span className="text-r-12 text-gray-750 tracking-[-0.24px] ml-[2px] ">{roomInfo?.name}</span>
                                             )}
 
                                             {/* 채팅 메시지 */}
-                                            <div className="flex min-w-0 max-w-full items-center gap-[7px] relative"
-                                                ref={msg.id === latestMessage?.id ? latestMessageRef : undefined}>
+                                            <div className="flex min-w-0 max-w-full items-center gap-[7px] relative">
                                                 <div className={`min-w-0 px-[13px] py-[7px] text-r-16 tracking-[-0.64px] ${bubbleRounding}
                                                     ${isMe ? 'bg-primary text-white' : 'bg-gray-150 text-gray-750'}
                                                     ${isPending || isUnconfirmed ? 'opacity-40' : ''}`}
-                                                    ref={msg.id === candidateId ? candidateRef : undefined}
                                                 >
                                                     <span className="select-text whitespace-pre-wrap">
                                                         <LinkifiedText
@@ -1087,7 +1096,7 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                 </PressableMotion>
             )}
 
-            {/* 입력창 유무와 관계없이 미확인 프리뷰 유지 (높이 측정 대상에서 제외) */}
+            {/* 하단에서 200px을 초과한 위치에서 받은 새 메시지 미리보기 */}
             {isPreviewVisible && (
                 <div
                     className="fixed left-1/2 z-50 flex w-full max-w-[var(--app-mobile-max-width)] -translate-x-1/2 justify-center px-[40px]"
@@ -1098,8 +1107,8 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                     }}
                 >
                     <NewMessagePreview
-                        message={previewMessageCandidate?.message ?? ""}
-                        onClick={handlePreviewClick}
+                        message={latestOpponentMessage?.message ?? ""}
+                        onClick={handleLatestClick}
                     />
                 </div>
             )}
