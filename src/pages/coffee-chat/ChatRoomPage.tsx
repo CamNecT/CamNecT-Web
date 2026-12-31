@@ -30,6 +30,36 @@ import { TypingArea } from "./components/TypingArea";
 // 메시지 목록 하단 근접 판단 기준 (Stream Chat React SDK의 scrolledUpThreshold 기본값 참고)
 const NEAR_BOTTOM_THRESHOLD_PX = 200;
 
+// 같은 사람이 시계상 같은 분에 연속으로 보낸 메시지만 하나로 묶음
+const isSameMinuteGroup = (message: ChatMessage, neighbor?: ChatMessage) =>
+    neighbor !== undefined && message.senderId === neighbor.senderId &&
+    dayjs(message.createdAt).isSame(neighbor.createdAt, 'minute');
+
+// 단독 메시지 두 건씩 짝을 맞추고, 두 번째 메시지 ID로 첫 번째 메시지 ID를 찾음
+const getBubblePairs = (messages: ChatMessage[]) => {
+    const firstIdBySecondId = new Map<string, string>();
+    let first: ChatMessage | undefined;
+
+    messages.forEach((message, index) => {
+        // 같은 분에 여러 건을 보낸 묶음은 짝을 끊음
+        if (isSameMinuteGroup(message, messages[index - 1]) || isSameMinuteGroup(message, messages[index + 1])) {
+            first = undefined;
+            return;
+        }
+
+        // 상대의 답장이나 날짜 구분선 뒤에서는 새 짝 시작
+        if (!first || first.senderId !== message.senderId || !dayjs(message.createdAt).isSame(first.createdAt, 'day')) {
+            first = message;
+            return;
+        }
+
+        firstIdBySecondId.set(message.id, first.id);
+        first = undefined;
+    });
+
+    return firstIdBySecondId;
+};
+
 export const ChatRoomPage = () => {
     const { id } = useParams<{ id: string }>();
 
@@ -319,6 +349,9 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
             (a, b) => dayjs(a.createdAt).valueOf() - dayjs(b.createdAt).valueOf()
         );
     }, [chatRoomData?.messages, socketMessages, pendingMessages, myId, roomId]);
+
+    // 검색으로 중간 답장이 가려져도 새로운 짝이 생기지 않도록 전체 대화 기준으로 계산
+    const bubblePairs = useMemo(() => getBubblePairs(allMessages), [allMessages]);
 
     // ---------- 대화 검색 ----------
     // 검색어 필터링 결과 (현재 화면의 메시지 목록)
@@ -832,16 +865,18 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                         const showDateDivider = index === 0 || !dayjs(msg.createdAt).isSame(dayjs(localMessages[index - 1].createdAt), 'day');
 
                         // 연속 메시지 묶음 (같은 작성자·같은 분)
-                        const isSameAsPrev = index > 0 && msg.senderId === localMessages[index - 1].senderId
-                            && dayjs(msg.createdAt).isSame(dayjs(localMessages[index - 1].createdAt), 'minute');
+                        const previousMessage = localMessages[index - 1];
+                        const isSameAsPrev = isSameMinuteGroup(msg, previousMessage);
+                        const isSameAsNext = isSameMinuteGroup(msg, localMessages[index + 1]);
 
-                        const isSameAsNext = index < localMessages.length - 1 && msg.senderId === localMessages[index + 1].senderId
-                            && dayjs(msg.createdAt).isSame(dayjs(localMessages[index + 1].createdAt), 'minute');
-
-                        // 말풍선 곡률 (중간 메시지 둥글게·마지막 메시지 꼬리 노출)
-                        const bubbleRounding = isMe
-                            ? (isSameAsNext ? 'rounded-[20px]' : 'rounded-l-[20px] rounded-br-[20px] rounded-tr-none')
-                            : (isSameAsNext ? 'rounded-[20px]' : 'rounded-t-[20px] rounded-br-[20px] rounded-bl-none');
+                        // 두 말풍선이 화면에서도 연달아 보일 때만 두 번째의 위쪽 모서리를 각지게 처리
+                        const isSecondOfPair = previousMessage && bubblePairs.get(msg.id) === previousMessage.id;
+                        let bubbleRounding = 'rounded-[20px]';
+                        if (isSecondOfPair) {
+                            bubbleRounding += isMe ? ' rounded-tr-none' : ' rounded-tl-none';
+                        } else if (!isSameAsNext) {
+                            bubbleRounding += isMe ? ' rounded-br-none' : ' rounded-bl-none';
+                        }
 
                         // 전송 상태별 문구·재전송 메뉴 분기
                         const isPending = msg.deliveryState === 'pending';
@@ -906,8 +941,8 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                                             </div>
                                         )}
 
-                                        {/* 묶음 안에서는 행 간격 3px만 적용하고 첫 메시지에만 상단 여백 추가 */}
-                                        <div className={`flex min-w-0 flex-col ${isMe ? 'items-end' : 'items-start'} ${isSameAsPrev ? '' : 'pt-[3px]'} gap-[7px]`}>
+                                        {/* 내 말풍선은 행 간격만 적용하고 상대 이름 위에만 상단 여백 추가 */}
+                                        <div className={`flex min-w-0 flex-col ${isMe ? 'items-end' : 'items-start'} ${isMe || isSameAsPrev ? '' : 'pt-[3px]'} gap-[7px]`}>
                                             {!isMe && !isSameAsPrev && (
                                                 <span className="text-r-12 text-gray-750 tracking-[-0.24px] ml-[2px] ">{roomInfo?.name}</span>
                                             )}
