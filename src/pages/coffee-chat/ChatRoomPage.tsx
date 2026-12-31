@@ -906,7 +906,8 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                                             </div>
                                         )}
 
-                                        <div className={`flex min-w-0 flex-col ${isMe ? 'items-end' : 'items-start'} pt-[3px] gap-[7px]`}>
+                                        {/* 묶음 안에서는 행 간격 3px만 적용하고 첫 메시지에만 상단 여백 추가 */}
+                                        <div className={`flex min-w-0 flex-col ${isMe ? 'items-end' : 'items-start'} ${isSameAsPrev ? '' : 'pt-[3px]'} gap-[7px]`}>
                                             {!isMe && !isSameAsPrev && (
                                                 <span className="text-r-12 text-gray-750 tracking-[-0.24px] ml-[2px] ">{roomInfo?.name}</span>
                                             )}
