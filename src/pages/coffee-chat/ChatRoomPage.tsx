@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
 // [모바일 LAN UI 테스트 전용] 아래 import 활성화
@@ -26,6 +26,9 @@ import { ChatDropdown } from "./components/ChatDropdown";
 import { ChatRoomInfo } from "./components/ChatRoomInfo";
 import { NewMessagePreview } from "./components/NewMessagePreview";
 import { TypingArea } from "./components/TypingArea";
+
+// 메시지 목록 하단 근접 판단 기준 (Stream Chat React SDK의 scrolledUpThreshold 기본값 참고)
+const NEAR_BOTTOM_THRESHOLD_PX = 200;
 
 export const ChatRoomPage = () => {
     const { id } = useParams<{ id: string }>();
@@ -152,6 +155,8 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
     const previousBottomAreaHeightRef = useRef(0);
 
     // ---------- 메시지 관련  ----------
+    const messageListRef = useRef<HTMLDivElement>(null); // 메시지 목록 전체 참조
+    const isNearBottomRef = useRef(false); // 마지막으로 측정한 하단 근접 여부
     const candidateRef = useRef<HTMLDivElement>(null); // 최신 상대 메시지 말풍선 참조
     const latestMessageRef = useRef<HTMLDivElement>(null);// 마지막 메시지 말풍선 참조
 
@@ -544,6 +549,36 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
         }
     }, [isLoading, localMessages.length, isReady]);
 
+    // ---------- 메시지 목록 하단까지의 거리 ----------
+    // 목록 아래쪽 끝 <-> 화면에 보이는 대화 영역의 아래쪽 끝 거리 계산
+    const updateNearBottom = useCallback(() => {
+        const messageList = messageListRef.current;
+        if (!messageList) return;
+
+        const listBottom = messageList.getBoundingClientRect().bottom; // 메시지 영역 최하단까지 거리
+
+        // 하단 고정 영역이 있으면 해당 영역의 위쪽 끝, 없으면 뷰포트 하단 기준
+        const visibleBottom = bottomAreaRef.current?.getBoundingClientRect().top ?? window.innerHeight;
+       
+        isNearBottomRef.current = listBottom - visibleBottom <= NEAR_BOTTOM_THRESHOLD_PX;
+    }, []);
+
+    // 초기 배치·메시지 목록·하단 고정 영역 높이 변경 시 화면 표시 전 재측정
+    useLayoutEffect(() => {
+        updateNearBottom();
+    }, [updateNearBottom, isReady, localMessages, bottomAreaHeight]);
+
+    // 스크롤·화면 크기 변경 시 재렌더링 없이 하단 근접 여부 갱신
+    useEffect(() => {
+        window.addEventListener("scroll", updateNearBottom, { passive: true });
+        window.addEventListener("resize", updateNearBottom);
+
+        return () => {
+            window.removeEventListener("scroll", updateNearBottom);
+            window.removeEventListener("resize", updateNearBottom);
+        };
+    }, [updateNearBottom]);
+
     // ---------- 안 읽은 메시지 개수 동기화 ----------
     // 언마운트 시 전역 개수 캐시 무효화
     useEffect(() => {
@@ -863,7 +898,7 @@ const ChatRoomContent = ({ roomId }: { roomId: string }) => {
                 {!isLoading && chatRoomData && isSearching && roomSearchQuery.trim() && localMessages.length === 0 && (
                     <EmptyState message='검색 결과가 없습니다.' />
                 )}
-                <div className="flex flex-col mt-[40px] px-[25px] select-none">
+                <div ref={messageListRef} className="flex flex-col mt-[40px] px-[25px] select-none">
                     {localMessages.map((msg, index) => {
                         const isMe = String(msg.senderId) === myId;
                         const clientMessageId = msg.clientMessageId; // 재전송·전송 취소 시 로컬 대기 메시지를 식별
