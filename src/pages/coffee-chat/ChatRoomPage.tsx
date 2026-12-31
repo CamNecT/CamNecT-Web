@@ -35,14 +35,14 @@ const isSameMinuteGroup = (message: ChatMessage, neighbor?: ChatMessage) =>
     neighbor !== undefined && message.senderId === neighbor.senderId &&
     dayjs(message.createdAt).isSame(neighbor.createdAt, 'minute');
 
-// 단독 메시지 두 건씩 짝을 맞추고, 두 번째 메시지 ID로 첫 번째 메시지 ID를 찾음
+// 서로 다른 분의 말풍선을 두 건씩 짝지어 두 번째 메시지 ID로 첫 번째 메시지 ID를 찾음
 const getBubblePairs = (messages: ChatMessage[]) => {
     const firstIdBySecondId = new Map<string, string>();
     let first: ChatMessage | undefined;
 
     messages.forEach((message, index) => {
-        // 같은 분에 여러 건을 보낸 묶음은 짝을 끊음
-        if (isSameMinuteGroup(message, messages[index - 1]) || isSameMinuteGroup(message, messages[index + 1])) {
+        // 같은 분에 다음 메시지가 있으면 기존 짝을 끊고, 묶음의 마지막 메시지부터 새 짝 시작
+        if (isSameMinuteGroup(message, messages[index + 1])) {
             first = undefined;
             return;
         }
